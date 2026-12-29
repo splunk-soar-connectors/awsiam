@@ -1313,14 +1313,14 @@ class AwsIamConnector(BaseConnector):
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
 
-        if phantom.is_fail(ret_val):
+        if (
+            phantom.is_fail(ret_val)
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for delete user action
-            if (
-                AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
-                not in action_result.get_message().lower()
-            ):
-                return action_result.get_status()
+            and AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+            not in action_result.get_message().lower()
+        ):
+            return action_result.get_status()
 
         # 2. Delete all attached policies of user
         # a) List all user policies
