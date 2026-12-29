@@ -32,7 +32,6 @@ from bs4 import BeautifulSoup
 
 from awsiam_consts import *
 
-
 try:
     from urllib import unquote, urlencode
 except ImportError:
@@ -608,8 +607,8 @@ class AwsIamConnector(BaseConnector):
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for disable user action
             if (
-                not AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
-                in action_result.get_message().lower()
+                AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+                not in action_result.get_message().lower()
             ):
                 return action_result.get_status()
 
@@ -731,8 +730,8 @@ class AwsIamConnector(BaseConnector):
             # a) If Login Profile already exist, then,
             # 404 error is thrown and it needs to be handled for enable user action
             if (
-                not AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG.format(username=username).lower()
-                in action_result.get_message().lower()
+                AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG.format(username=username).lower()
+                not in action_result.get_message().lower()
             ):
                 return action_result.get_status()
 
@@ -1318,8 +1317,8 @@ class AwsIamConnector(BaseConnector):
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for delete user action
             if (
-                not AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
-                in action_result.get_message().lower()
+                AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+                not in action_result.get_message().lower()
             ):
                 return action_result.get_status()
 
@@ -1882,7 +1881,7 @@ class AwsIamConnector(BaseConnector):
 
         action_execution_status = phantom.APP_SUCCESS
 
-        if action in action_mapping.keys():
+        if action in action_mapping:
             action_function = action_mapping[action]
             action_execution_status = action_function(param)
 
