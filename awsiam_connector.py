@@ -150,7 +150,9 @@ class AwsIamConnector(BaseConnector):
         if response.status_code == 200:
             return RetVal(phantom.APP_SUCCESS, {})
 
-        error_msg = f"Status code: {response.status_code}. Empty response and no information in the header"
+        error_msg = (
+            f"Status code: {response.status_code}. Empty response and no information in the header"
+        )
         return RetVal(action_result.set_status(phantom.APP_ERROR, error_msg), None)
 
     def _process_xml_response(self, response, action_result):
@@ -166,7 +168,10 @@ class AwsIamConnector(BaseConnector):
             text = xmltodict.parse(response.text)
         except Exception as e:
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, f"Unable to parse XML response. Error: {self._get_error_message_from_exception(e)}"),
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    f"Unable to parse XML response. Error: {self._get_error_message_from_exception(e)}",
+                ),
                 None,
             )
 
@@ -182,9 +187,13 @@ class AwsIamConnector(BaseConnector):
 
         # Process the error returned in the XML
         try:
-            message = f"Error from server. Status Code: {response.status_code} Data from server: {error}"
+            message = (
+                f"Error from server. Status Code: {response.status_code} Data from server: {error}"
+            )
         except Exception:
-            message = f"Error from server. Status Code: {response.status_code} Data from server: {text}"
+            message = (
+                f"Error from server. Status Code: {response.status_code} Data from server: {text}"
+            )
 
         return RetVal(action_result.set_status(phantom.APP_ERROR, message), text)
 
@@ -234,7 +243,8 @@ class AwsIamConnector(BaseConnector):
         except Exception as e:
             return RetVal(
                 action_result.set_status(
-                    phantom.APP_ERROR, f"Unable to parse JSON response. Error: {self._get_error_message_from_exception(e)}"
+                    phantom.APP_ERROR,
+                    f"Unable to parse JSON response. Error: {self._get_error_message_from_exception(e)}",
                 ),
                 None,
             )
@@ -245,7 +255,9 @@ class AwsIamConnector(BaseConnector):
 
         # You should process the error returned in the json
         processed = response.text.replace("{", "{{").replace("}", "}}")
-        message = f"Error from server. Status Code: {response.status_code} Data from server: {processed}"
+        message = (
+            f"Error from server. Status Code: {response.status_code} Data from server: {processed}"
+        )
 
         return RetVal(action_result.set_status(phantom.APP_ERROR, message), None)
 
@@ -293,7 +305,9 @@ class AwsIamConnector(BaseConnector):
     @staticmethod
     @contextlib.contextmanager
     def _request_deadline(deadline, timeout):
-        if threading.current_thread() is not threading.main_thread() or not hasattr(signal, "setitimer"):
+        if threading.current_thread() is not threading.main_thread() or not hasattr(
+            signal, "setitimer"
+        ):
             raise AwsIamRequestDeadlineExceeded(AWSIAM_RESPONSE_DEADLINE_UNAVAILABLE_MSG)
 
         previous_timer = signal.getitimer(signal.ITIMER_REAL)
@@ -334,7 +348,9 @@ class AwsIamConnector(BaseConnector):
         try:
             for chunk in response.iter_content(chunk_size=64 * 1024):
                 if time.monotonic() >= deadline:
-                    raise AwsIamRequestDeadlineExceeded(AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=AWSIAM_TIMEOUT))
+                    raise AwsIamRequestDeadlineExceeded(
+                        AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=AWSIAM_TIMEOUT)
+                    )
                 if not chunk:
                     continue
                 total_bytes += len(chunk)
@@ -349,7 +365,9 @@ class AwsIamConnector(BaseConnector):
             raise
         except Exception as e:
             response.close()
-            return action_result.set_status(phantom.APP_ERROR, f"Unable to read AWS IAM response: {e}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Unable to read AWS IAM response: {e}"
+            )
 
         response._content = b"".join(chunks)
         response._content_consumed = True
@@ -403,21 +421,25 @@ class AwsIamConnector(BaseConnector):
         payload_hash = hashlib.sha256(self._assure_utf("")).hexdigest()
 
         # c) Combine elements to create canonical request
-        canonical_request = "{}\n/\n{}\n{}\n{}\n{}".format("GET", params, canonical_headers, AWSIAM_SIGNED_HEADERS, payload_hash)
+        canonical_request = "{}\n/\n{}\n{}\n{}\n{}".format(
+            "GET", params, canonical_headers, AWSIAM_SIGNED_HEADERS, payload_hash
+        )
 
         # 2. Create the string_to_sign
         # Match the algorithm to the hashing algorithm, either SHA-1 or SHA-256 (recommended)
-        credential_scope = f"{datestamp}/{AWSIAM_REGION}/{AWSIAM_SERVICE}/{AWSIAM_SIGNATURE_V4_REQUEST}"
-        string_to_sign = (
-            f"{AWSIAM_REQUESTS_SIGNING_ALGO}\n{amzdate}\n{credential_scope}\n{hashlib.sha256(self._assure_utf(canonical_request)).hexdigest()}"
+        credential_scope = (
+            f"{datestamp}/{AWSIAM_REGION}/{AWSIAM_SERVICE}/{AWSIAM_SIGNATURE_V4_REQUEST}"
         )
+        string_to_sign = f"{AWSIAM_REQUESTS_SIGNING_ALGO}\n{amzdate}\n{credential_scope}\n{hashlib.sha256(self._assure_utf(canonical_request)).hexdigest()}"
 
         # 3. Calculate the signature
         # a) Create the signing key using the function defined above.
         signing_key = self._get_signature_key(datestamp, AWSIAM_REGION, AWSIAM_SERVICE)
 
         # b) Sign the string_to_sign using the signing_key
-        signature = hmac.new(signing_key, self._assure_utf(string_to_sign), hashlib.sha256).hexdigest()
+        signature = hmac.new(
+            signing_key, self._assure_utf(string_to_sign), hashlib.sha256
+        ).hexdigest()
 
         authorization_header = (
             f"{AWSIAM_REQUESTS_SIGNING_ALGO} Credential={self._access_key}/{credential_scope}"
@@ -433,7 +455,16 @@ class AwsIamConnector(BaseConnector):
             headers[AWSIAM_JSON_STS_TOKEN] = self._session_token
         return headers
 
-    def _make_rest_call(self, action_result, params=None, data=None, method="get", timeout=None, deadline=None, max_response_bytes=None):
+    def _make_rest_call(
+        self,
+        action_result,
+        params=None,
+        data=None,
+        method="get",
+        timeout=None,
+        deadline=None,
+        max_response_bytes=None,
+    ):
         """This function is used to make the REST call.
 
         :param action_result: Object of ActionResult class
@@ -448,7 +479,9 @@ class AwsIamConnector(BaseConnector):
         resp_json = None
         request_response = None
         timeout = AWSIAM_TIMEOUT if timeout is None else float(timeout)
-        max_response_bytes = AWSIAM_MAX_RESPONSE_BYTES if max_response_bytes is None else max_response_bytes
+        max_response_bytes = (
+            AWSIAM_MAX_RESPONSE_BYTES if max_response_bytes is None else max_response_bytes
+        )
 
         if params is None:
             params = OrderedDict()
@@ -460,11 +493,15 @@ class AwsIamConnector(BaseConnector):
         try:
             request_func = getattr(requests, method)
         except AttributeError:
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Invalid method: {method}"), resp_json)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Invalid method: {method}"), resp_json
+            )
 
         try:
             now = time.monotonic()
-            request_deadline = min(deadline, now + timeout) if deadline is not None else now + timeout
+            request_deadline = (
+                min(deadline, now + timeout) if deadline is not None else now + timeout
+            )
             request_timeout = min(timeout, request_deadline - now)
             self._last_response_size = 0
             with self._request_deadline(request_deadline, timeout) as enforced_deadline:
@@ -474,10 +511,16 @@ class AwsIamConnector(BaseConnector):
                     params=params,
                     stream=True,
                     timeout=request_timeout,
-                    headers=self._get_headers(current_time=datetime.datetime.utcnow(), params=urlencode(params)),
+                    headers=self._get_headers(
+                        current_time=datetime.datetime.utcnow(), params=urlencode(params)
+                    ),
                 )
 
-                if phantom.is_fail(self._read_limited_response(request_response, action_result, enforced_deadline, max_response_bytes)):
+                if phantom.is_fail(
+                    self._read_limited_response(
+                        request_response, action_result, enforced_deadline, max_response_bytes
+                    )
+                ):
                     return RetVal(action_result.get_status(), resp_json)
 
                 return self._process_response(request_response, action_result)
@@ -493,7 +536,9 @@ class AwsIamConnector(BaseConnector):
                 for sensitive_value in (str(password), encoded_password):
                     error_message = error_message.replace(sensitive_value, "********")
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, f"Error Connecting to server. Details: {error_message}"),
+                action_result.set_status(
+                    phantom.APP_ERROR, f"Error Connecting to server. Details: {error_message}"
+                ),
                 resp_json,
             )
 
@@ -504,7 +549,9 @@ class AwsIamConnector(BaseConnector):
         :return: Status(phantom.APP_SUCCESS/phantom.APP_ERROR)
         """
 
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
         self.save_progress(AWSIAM_CONNECTING_ENDPOINT_MSG)
 
         params = dict()
@@ -518,7 +565,9 @@ class AwsIamConnector(BaseConnector):
             params[AWSIAM_JSON_ACTION] = AWSIAM_TEST_CONNECTIVITY_ENDPOINT
 
         # make rest call
-        ret_val, _response = self._make_rest_call(action_result=action_result, params=params, timeout=AWSIAM_TIMEOUT)
+        ret_val, _response = self._make_rest_call(
+            action_result=action_result, params=params, timeout=AWSIAM_TIMEOUT
+        )
 
         if phantom.is_fail(ret_val):
             self.save_progress(AWSIAM_TEST_CONNECTIVITY_FAILED_MSG)
@@ -535,7 +584,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -556,14 +607,21 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for disable user action
-            if not AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower() in action_result.get_message().lower():
+            if (
+                not AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+                in action_result.get_message().lower()
+            ):
                 return action_result.get_status()
 
             resp_dict = dict()
-            resp_dict[AWSIAM_JSON_REQUEST_ID] = response[AWSIAM_JSON_ERROR_RESPONSE][AWSIAM_JSON_REQUEST_ID]
+            resp_dict[AWSIAM_JSON_REQUEST_ID] = response[AWSIAM_JSON_ERROR_RESPONSE][
+                AWSIAM_JSON_REQUEST_ID
+            ]
             response_dict.update(resp_dict)
         else:
-            response_dict.update(response[AWSIAM_JSON_DELETE_LOGIN_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+            response_dict.update(
+                response[AWSIAM_JSON_DELETE_LOGIN_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            )
 
         # 2. Inactivate the access keys of user based on boolean parameter 'disable_access_keys' provided
         # a) List all user access keys
@@ -593,7 +651,9 @@ class AwsIamConnector(BaseConnector):
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
 
-                response_dict.update(response[AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+                response_dict.update(
+                    response[AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+                )
 
         revoke_policy_document = json.dumps(
             {
@@ -603,7 +663,11 @@ class AwsIamConnector(BaseConnector):
                     "Action": "*",
                     "Resource": "*",
                     "Condition": {
-                        "DateLessThan": {"aws:TokenIssueTime": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                        "DateLessThan": {
+                            "aws:TokenIssueTime": datetime.datetime.now(
+                                datetime.timezone.utc
+                            ).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        }
                     },
                 },
             },
@@ -620,12 +684,18 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        response_dict.update(response[AWSIAM_JSON_PUT_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        response_dict.update(
+            response[AWSIAM_JSON_PUT_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
         action_result.add_data(response_dict)
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_USER_DISABLED_MSG.format(username=username))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS, AWSIAM_USER_DISABLED_MSG.format(username=username)
+        )
 
     def _handle_enable_user(self, param):
         """This function is used to enable the login profile and access keys of user.
@@ -635,7 +705,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -658,16 +730,25 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             # a) If Login Profile already exist, then,
             # 404 error is thrown and it needs to be handled for enable user action
-            if not AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG.format(username=username).lower() in action_result.get_message().lower():
+            if (
+                not AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG.format(username=username).lower()
+                in action_result.get_message().lower()
+            ):
                 return action_result.get_status()
 
             resp_dict = dict()
-            resp_dict[AWSIAM_JSON_REQUEST_ID] = response[AWSIAM_JSON_ERROR_RESPONSE][AWSIAM_JSON_REQUEST_ID]
+            resp_dict[AWSIAM_JSON_REQUEST_ID] = response[AWSIAM_JSON_ERROR_RESPONSE][
+                AWSIAM_JSON_REQUEST_ID
+            ]
             response_dict.update(resp_dict)
         else:
             response_dict = response[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE]
-            response_dict = response_dict[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESULT][AWSIAM_JSON_LOGIN_PROFILE]
-            response_dict.update(response[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+            response_dict = response_dict[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESULT][
+                AWSIAM_JSON_LOGIN_PROFILE
+            ]
+            response_dict.update(
+                response[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            )
 
         # 2. Activate the access keys of user based on boolean parameter 'enable_access_keys' provided
         # a) List all user access keys
@@ -697,12 +778,18 @@ class AwsIamConnector(BaseConnector):
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
 
-                response_dict.update(response[AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+                response_dict.update(
+                    response[AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+                )
 
         action_result.add_data(response_dict)
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_USER_ENABLED_MSG.format(username=username))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS, AWSIAM_USER_ENABLED_MSG.format(username=username)
+        )
 
     def _handle_assign_policy(self, param):
         """This function is used to assign the policy to specified user.
@@ -712,7 +799,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -733,10 +822,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_ATTACH_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_ATTACH_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_ATTACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS,
+            AWSIAM_ATTACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username),
+        )
 
     def _handle_remove_policy(self, param):
         """This function is used to remove the policy from specified user.
@@ -746,7 +842,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -767,10 +865,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_DETACH_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_DETACH_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_DETACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS,
+            AWSIAM_DETACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username),
+        )
 
     def _handle_detach_policy(self, param):
         """This function is used to detach the policy from specified role
@@ -780,7 +885,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -797,7 +904,10 @@ class AwsIamConnector(BaseConnector):
         # Check if the role does not exist, the throw error
         if not role_exist:
             return action_result.set_status(
-                phantom.APP_ERROR, AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(role_name=role_name, policy_status=AWSIAM_JSON_DETACHED)
+                phantom.APP_ERROR,
+                AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(
+                    role_name=role_name, policy_status=AWSIAM_JSON_DETACHED
+                ),
             )
 
         # 1. Detach Policy from role
@@ -812,10 +922,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_DETACH_ROLE_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_DETACH_ROLE_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_DETACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS,
+            AWSIAM_DETACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name),
+        )
 
     def _handle_attach_policy(self, param):
         """This function is used to attach the policy to specified role.
@@ -825,7 +942,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -842,7 +961,10 @@ class AwsIamConnector(BaseConnector):
         # Check if the role does not exist, the throw error
         if not role_exist:
             return action_result.set_status(
-                phantom.APP_ERROR, AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(role_name=role_name, policy_status=AWSIAM_JSON_ATTACHED)
+                phantom.APP_ERROR,
+                AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(
+                    role_name=role_name, policy_status=AWSIAM_JSON_ATTACHED
+                ),
             )
 
         # 1. Attach policy to role
@@ -857,10 +979,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_ATTACH_ROLE_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_ATTACH_ROLE_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_ATTACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS,
+            AWSIAM_ATTACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name),
+        )
 
     def _handle_remove_role(self, param):
         """This function is used to remove the managed role from AWS account.
@@ -870,7 +999,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -885,7 +1016,9 @@ class AwsIamConnector(BaseConnector):
 
         # Check if the role already exist with the same name, no need to remove role
         if not role_exist:
-            return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_NO_NEED_TO_REMOVE_ROLE_MSG.format(role_name=role_name))
+            return action_result.set_status(
+                phantom.APP_SUCCESS, AWSIAM_NO_NEED_TO_REMOVE_ROLE_MSG.format(role_name=role_name)
+            )
 
         # 1. Delete all attached instance profiles with the role
         # a) List all attached instance profiles with the role
@@ -893,7 +1026,9 @@ class AwsIamConnector(BaseConnector):
         params[AWSIAM_JSON_ACTION] = AWSIAM_GET_ROLE_INSTANCE_PROFILES_ENDPOINT
         params[AWSIAM_JSON_ROLE_NAME] = role_name
 
-        instance_profiles_dict = self._get_list_items(action_result, params, AWSIAM_JSON_INSTANCE_PROFILES)
+        instance_profiles_dict = self._get_list_items(
+            action_result, params, AWSIAM_JSON_INSTANCE_PROFILES
+        )
 
         if instance_profiles_dict is None:
             return action_result.get_status()
@@ -904,7 +1039,9 @@ class AwsIamConnector(BaseConnector):
             # b) Remove role from instance profile
             params = OrderedDict()
             params[AWSIAM_JSON_ACTION] = AWSIAM_DETACH_ROLE_INSTANCE_PROFILE_ENDPOINT
-            params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(instance_profile[AWSIAM_JSON_INSTANCE_PROFILE_NAME])
+            params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(
+                instance_profile[AWSIAM_JSON_INSTANCE_PROFILE_NAME]
+            )
             params[AWSIAM_JSON_ROLE_NAME] = role_name
 
             # make rest call
@@ -916,13 +1053,17 @@ class AwsIamConnector(BaseConnector):
             # c) Delete the instance profiles also to maintain consistency with the role to role instance profile
             params = OrderedDict()
             params[AWSIAM_JSON_ACTION] = AWSIAM_DELETE_INSTANCE_PROFILE_ENDPOINT
-            params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(instance_profile[AWSIAM_JSON_INSTANCE_PROFILE_NAME])
+            params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(
+                instance_profile[AWSIAM_JSON_INSTANCE_PROFILE_NAME]
+            )
 
             # make rest call
             ret_val, response = self._make_rest_call(action_result=action_result, params=params)
 
             if phantom.is_fail(ret_val):
-                self.save_progress(AWSIAM_ACTION_FAILED_MSG.format(action_name=self.get_action_identifier()))
+                self.save_progress(
+                    AWSIAM_ACTION_FAILED_MSG.format(action_name=self.get_action_identifier())
+                )
                 return action_result.get_status()
 
         # 2. Delete all attached policies with the role
@@ -962,10 +1103,16 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_DELETE_ROLE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_DELETE_ROLE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_ROLE_DELETED_MSG.format(role_name=role_name))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS, AWSIAM_ROLE_DELETED_MSG.format(role_name=role_name)
+        )
 
     def _if_role_exist(self, action_result, role_name):
         """This function is used to check if given role exist in AWS account.
@@ -985,7 +1132,10 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             # a) If role does not exist, then,
             # 404 error is thrown and it needs to be handled for the calling action
-            if AWSIAM_ROLE_DOES_NOT_EXISTS_MSG.format(role_name=role_name).lower() in action_result.get_message().lower():
+            if (
+                AWSIAM_ROLE_DOES_NOT_EXISTS_MSG.format(role_name=role_name).lower()
+                in action_result.get_message().lower()
+            ):
                 return False
 
             return None
@@ -1012,7 +1162,9 @@ class AwsIamConnector(BaseConnector):
             # a) If instance profile does not exist, then,
             # 404 error is thrown and it needs to be handled for add role action
             if (
-                AWSIAM_ROLE_INSTANCE_PROFILE_DOES_NOT_EXISTS_MSG.format(instance_profile_name=role_name).lower()
+                AWSIAM_ROLE_INSTANCE_PROFILE_DOES_NOT_EXISTS_MSG.format(
+                    instance_profile_name=role_name
+                ).lower()
                 in action_result.get_message().lower()
             ):
                 return False
@@ -1030,7 +1182,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1059,11 +1213,19 @@ class AwsIamConnector(BaseConnector):
 
         # Check if the role or role instance profile already exist with the same name, then fail the action
         if role_exist and role_instance_profile_exist:
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_ROLE_AND_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name))
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                AWSIAM_ROLE_AND_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name),
+            )
         elif role_exist:
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_ROLE_ALREADY_EXISTS_MSG.format(role_name=role_name))
+            return action_result.set_status(
+                phantom.APP_ERROR, AWSIAM_ROLE_ALREADY_EXISTS_MSG.format(role_name=role_name)
+            )
         elif role_instance_profile_exist:
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_ROLE_INSTANCE_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name))
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                AWSIAM_ROLE_INSTANCE_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name),
+            )
 
         # Check if role_path is given in correct format
         if not role_path == "/" and (not role_path.startswith("/") or not role_path.endswith("/")):
@@ -1094,8 +1256,12 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        response_dict = response[AWSIAM_JSON_CREATE_ROLE_RESPONSE][AWSIAM_JSON_CREATE_ROLE_RESULT][AWSIAM_JSON_ROLE]
-        response_dict[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(response_dict[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT])
+        response_dict = response[AWSIAM_JSON_CREATE_ROLE_RESPONSE][AWSIAM_JSON_CREATE_ROLE_RESULT][
+            AWSIAM_JSON_ROLE
+        ]
+        response_dict[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(
+            response_dict[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT]
+        )
 
         # 3. Attach role with created container instance profile in step 1
         params = OrderedDict()
@@ -1109,11 +1275,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        response_dict.update(response[AWSIAM_JSON_ADD_ROLE_INSTANCE_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        response_dict.update(
+            response[AWSIAM_JSON_ADD_ROLE_INSTANCE_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
         action_result.add_data(response_dict)
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_ADD_ROLE_MSG.format(role_name=role_name))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS, AWSIAM_ADD_ROLE_MSG.format(role_name=role_name)
+        )
 
     def _handle_delete_user(self, param):
         """This function is used to delete the user and all associations with login profile, polices, roles, groups,
@@ -1124,7 +1296,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1143,7 +1317,10 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for delete user action
-            if not AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower() in action_result.get_message().lower():
+            if (
+                not AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+                in action_result.get_message().lower()
+            ):
                 return action_result.get_status()
 
         # 2. Delete all attached policies of user
@@ -1235,10 +1412,16 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_DELETE_USER_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_DELETE_USER_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_USER_DELETED_MSG.format(username=username))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS, AWSIAM_USER_DELETED_MSG.format(username=username)
+        )
 
     def _handle_remove_user(self, param):
         """
@@ -1249,7 +1432,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1270,10 +1455,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_REMOVE_USER_FROM_GROUP_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_REMOVE_USER_FROM_GROUP_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_USER_REMOVED_FROM_GROUP_MSG.format(username=username, group_name=group_name))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS,
+            AWSIAM_USER_REMOVED_FROM_GROUP_MSG.format(username=username, group_name=group_name),
+        )
 
     def _handle_add_user(self, param):
         """
@@ -1284,7 +1476,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1305,10 +1499,17 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.add_data(response[AWSIAM_JSON_ADD_USER_TO_GROUP_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA])
+        action_result.add_data(
+            response[AWSIAM_JSON_ADD_USER_TO_GROUP_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+        )
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
-        return action_result.set_status(phantom.APP_SUCCESS, AWSIAM_USER_ADDED_TO_GROUP_MSG.format(username=username, group_name=group_name))
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
+        return action_result.set_status(
+            phantom.APP_SUCCESS,
+            AWSIAM_USER_ADDED_TO_GROUP_MSG.format(username=username, group_name=group_name),
+        )
 
     def _handle_get_user(self, param):
         """This function is used to fetch entire details for user groups and attached policies to the user.
@@ -1318,7 +1519,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1371,7 +1574,9 @@ class AwsIamConnector(BaseConnector):
         summary["total_groups"] = no_of_groups
         summary["total_policies"] = no_of_policies
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
         return action_result.set_status(phantom.APP_SUCCESS)
 
     def _handle_list_groups(self, param):
@@ -1384,13 +1589,19 @@ class AwsIamConnector(BaseConnector):
         group_path = param.get(AWSIAM_PARAM_GROUP_PATH, "/")
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        if group_path and not group_path == "/" and (not group_path.startswith("/") or not group_path.endswith("/")):
+        if (
+            group_path
+            and not group_path == "/"
+            and (not group_path.startswith("/") or not group_path.endswith("/"))
+        ):
             return action_result.set_status(phantom.APP_ERROR, AWSIAM_INVALID_GROUP_PATH_MSG)
 
         params = OrderedDict()
@@ -1410,7 +1621,9 @@ class AwsIamConnector(BaseConnector):
         summary = action_result.update_summary({})
         summary["total_groups"] = action_result.get_data_size()
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
         return action_result.set_status(phantom.APP_SUCCESS)
 
     def _handle_list_users(self, param):
@@ -1421,7 +1634,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1445,7 +1660,11 @@ class AwsIamConnector(BaseConnector):
             params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_USERS_ENDPOINT
             params[AWSIAM_JSON_USER_PATH_PREFIX] = "/"
 
-        if user_path and not user_path == "/" and (not user_path.startswith("/") or not user_path.endswith("/")):
+        if (
+            user_path
+            and not user_path == "/"
+            and (not user_path.startswith("/") or not user_path.endswith("/"))
+        ):
             return action_result.set_status(phantom.APP_ERROR, AWSIAM_INVALID_USER_PATH_MSG)
 
         # 1. Fetch users of an AWS account
@@ -1469,7 +1688,9 @@ class AwsIamConnector(BaseConnector):
         summary = action_result.update_summary({})
         summary["total_users"] = action_result.get_data_size()
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
         return action_result.set_status(phantom.APP_SUCCESS)
 
     def _handle_list_roles(self, param):
@@ -1480,7 +1701,9 @@ class AwsIamConnector(BaseConnector):
         """
 
         self.__save_action_handler_progress()
-        action_result = self.add_action_result(ActionResult(self._sanitize_action_parameters(param)))
+        action_result = self.add_action_result(
+            ActionResult(self._sanitize_action_parameters(param))
+        )
 
         # Check to see if temporary credentials have been passed as a parameter to the action
         if not self._get_temp_credentials(action_result, param):
@@ -1498,14 +1721,18 @@ class AwsIamConnector(BaseConnector):
         # Add the roles data in action_result
         for role in roles_dict[AWSIAM_JSON_LIST_RESPONSE]:
             role[AWSIAM_JSON_REQUEST_ID] = roles_dict[AWSIAM_JSON_REQUEST_ID]
-            role[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(role[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT])
+            role[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(
+                role[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT]
+            )
             action_result.add_data(role)
 
         # Add a dictionary that is made up of the most important values from data into the summary
         summary = action_result.update_summary({})
         summary["total_roles"] = action_result.get_data_size()
 
-        self.save_progress(f"Action handler for: {self.get_action_identifier()} has been successfully executed.")
+        self.save_progress(
+            f"Action handler for: {self.get_action_identifier()} has been successfully executed."
+        )
         return action_result.set_status(phantom.APP_SUCCESS)
 
     def _get_list_items(self, action_result=None, params=None, key=None):
@@ -1527,7 +1754,9 @@ class AwsIamConnector(BaseConnector):
             if pages_fetched >= AWSIAM_MAX_PAGINATION_PAGES:
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    AWSIAM_PAGINATION_LIMIT_MSG.format(limit=f"{AWSIAM_MAX_PAGINATION_PAGES} pages"),
+                    AWSIAM_PAGINATION_LIMIT_MSG.format(
+                        limit=f"{AWSIAM_MAX_PAGINATION_PAGES} pages"
+                    ),
                 )
                 return None
 
@@ -1566,10 +1795,14 @@ class AwsIamConnector(BaseConnector):
                 is_pagination_required = False
 
             if response[json_resp_part_0][json_resp_part_1][json_resp_part_2]:
-                items = response[json_resp_part_0][json_resp_part_1][json_resp_part_2][AWSIAM_JSON_MEMBER]
+                items = response[json_resp_part_0][json_resp_part_1][json_resp_part_2][
+                    AWSIAM_JSON_MEMBER
+                ]
             else:
                 items = []
-            request_id = response[json_resp_part_0][AWSIAM_JSON_RESPONSE_METADATA][AWSIAM_JSON_REQUEST_ID]
+            request_id = response[json_resp_part_0][AWSIAM_JSON_RESPONSE_METADATA][
+                AWSIAM_JSON_REQUEST_ID
+            ]
 
             if items:
                 if isinstance(items, dict):
@@ -1582,7 +1815,9 @@ class AwsIamConnector(BaseConnector):
                 if page_item_count > AWSIAM_MAX_ITEMS_PER_PAGE:
                     action_result.set_status(
                         phantom.APP_ERROR,
-                        AWSIAM_PAGINATION_LIMIT_MSG.format(limit=f"{AWSIAM_MAX_ITEMS_PER_PAGE} items per page"),
+                        AWSIAM_PAGINATION_LIMIT_MSG.format(
+                            limit=f"{AWSIAM_MAX_ITEMS_PER_PAGE} items per page"
+                        ),
                     )
                     return None
                 if len(list_items) + page_item_count > AWSIAM_MAX_LIST_ITEMS:
@@ -1600,7 +1835,9 @@ class AwsIamConnector(BaseConnector):
             if is_pagination_required:
                 next_marker = response[json_resp_part_0][json_resp_part_1].get(AWSIAM_JSON_MARKER)
                 if not next_marker or next_marker == params.get(AWSIAM_JSON_MARKER):
-                    action_result.set_status(phantom.APP_ERROR, AWSIAM_INVALID_PAGINATION_MARKER_MSG)
+                    action_result.set_status(
+                        phantom.APP_ERROR, AWSIAM_INVALID_PAGINATION_MARKER_MSG
+                    )
                     return None
                 params[AWSIAM_JSON_MARKER] = next_marker
             else:
@@ -1665,9 +1902,21 @@ class AwsIamConnector(BaseConnector):
             AWSIAM_JSON_LIST_POLICIES_FOR_USER_RESULT,
             AWSIAM_JSON_POLICIES,
         ]
-        response_dict[AWSIAM_JSON_ROLES] = [AWSIAM_JSON_LIST_ROLES_RESPONSE, AWSIAM_JSON_LIST_ROLES_RESULT, AWSIAM_JSON_ROLES]
-        response_dict[AWSIAM_JSON_USERS] = [AWSIAM_JSON_LIST_USERS_RESPONSE, AWSIAM_JSON_LIST_USERS_RESULT, AWSIAM_JSON_USERS]
-        response_dict[AWSIAM_JSON_GROUP_USERS] = [AWSIAM_JSON_GET_GROUP_RESPONSE, AWSIAM_JSON_GET_GROUP_RESULT, AWSIAM_JSON_USERS]
+        response_dict[AWSIAM_JSON_ROLES] = [
+            AWSIAM_JSON_LIST_ROLES_RESPONSE,
+            AWSIAM_JSON_LIST_ROLES_RESULT,
+            AWSIAM_JSON_ROLES,
+        ]
+        response_dict[AWSIAM_JSON_USERS] = [
+            AWSIAM_JSON_LIST_USERS_RESPONSE,
+            AWSIAM_JSON_LIST_USERS_RESULT,
+            AWSIAM_JSON_USERS,
+        ]
+        response_dict[AWSIAM_JSON_GROUP_USERS] = [
+            AWSIAM_JSON_GET_GROUP_RESPONSE,
+            AWSIAM_JSON_GET_GROUP_RESULT,
+            AWSIAM_JSON_USERS,
+        ]
         response_dict[AWSIAM_JSON_ACCESS_KEYS] = [
             AWSIAM_JSON_LIST_ACCESS_KEYS_RESPONSE,
             AWSIAM_JSON_LIST_ACCESS_KEYS_RESULT,
@@ -1683,7 +1932,11 @@ class AwsIamConnector(BaseConnector):
             AWSIAM_JSON_LIST_ROLE_POLICIES_RESULT,
             AWSIAM_JSON_POLICIES,
         ]
-        response_dict[AWSIAM_JSON_PATHS_GROUPS] = [AWSIAM_JSON_LIST_GROUPS_RESPONSE, AWSIAM_JSON_LIST_GROUPS_RESULT, AWSIAM_JSON_GROUPS]
+        response_dict[AWSIAM_JSON_PATHS_GROUPS] = [
+            AWSIAM_JSON_LIST_GROUPS_RESPONSE,
+            AWSIAM_JSON_LIST_GROUPS_RESULT,
+            AWSIAM_JSON_GROUPS,
+        ]
 
         return response_dict
 
@@ -1700,7 +1953,9 @@ class AwsIamConnector(BaseConnector):
         try:
             self._python_version = int(sys.version_info[0])
         except Exception as ex:
-            err_msg = f"Error occurred while getting the Phantom server's Python major version: {ex}"
+            err_msg = (
+                f"Error occurred while getting the Phantom server's Python major version: {ex}"
+            )
             self.debug_print(err_msg)
             return self.set_status(phantom.APP_ERROR, err_msg)
 
@@ -1777,7 +2032,12 @@ if __name__ == "__main__":
             headers["Referer"] = BaseConnector._get_phantom_base_url() + "login"
 
             print("Logging into Platform to get the session id")
-            r2 = requests.post(BaseConnector._get_phantom_base_url() + "login", verify=False, data=data, headers=headers)
+            r2 = requests.post(
+                BaseConnector._get_phantom_base_url() + "login",
+                verify=False,
+                data=data,
+                headers=headers,
+            )
             session_id = r2.cookies["sessionid"]
         except Exception as e:
             print(f"Unable to get session id from the platform. Error: {e}")

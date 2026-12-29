@@ -154,35 +154,47 @@ AWSIAM_USER_DISABLED_MSG = (
 )
 AWSIAM_USER_ENABLED_MSG = "User {username} enabled successfully"
 AWSIAM_USER_ADDED_TO_GROUP_MSG = "User {username} successfully added to the group {group_name}"
-AWSIAM_USER_REMOVED_FROM_GROUP_MSG = "User {username} successfully removed from the group {group_name}"
-AWSIAM_ADD_ROLE_MSG = "Role {role_name} successfully added in AWS account"
-AWSIAM_INVALID_ROLE_PATH_MSG = 'Role path always starts and ends with "/". Hence, given role path is invalid.'
-AWSIAM_INVALID_USER_PATH_MSG = 'User path always starts and ends with "/". Hence, given user path is invalid.'
-AWSIAM_INVALID_GROUP_PATH_MSG = 'Group path always starts and ends with "/". Hence, given group path is invalid.'
-AWSIAM_ATTACH_ROLE_POLICY_MSG = "Policy with ARN {policy_arn} successfully attached with role {role_name}"
-AWSIAM_DETACH_ROLE_POLICY_MSG = "Policy with ARN {policy_arn} successfully detached from role {role_name}"
-AWSIAM_ATTACH_USER_POLICY_MSG = "Policy with ARN {policy_arn} successfully assigned to user {username}"
-AWSIAM_DETACH_USER_POLICY_MSG = "Policy with ARN {policy_arn} successfully removed from user {username}"
-AWSIAM_USER_DELETED_MSG = (
-    "User {username} deleted successfully along with all its associations with login profile, access keys, groups, and policies"
+AWSIAM_USER_REMOVED_FROM_GROUP_MSG = (
+    "User {username} successfully removed from the group {group_name}"
 )
+AWSIAM_ADD_ROLE_MSG = "Role {role_name} successfully added in AWS account"
+AWSIAM_INVALID_ROLE_PATH_MSG = (
+    'Role path always starts and ends with "/". Hence, given role path is invalid.'
+)
+AWSIAM_INVALID_USER_PATH_MSG = (
+    'User path always starts and ends with "/". Hence, given user path is invalid.'
+)
+AWSIAM_INVALID_GROUP_PATH_MSG = (
+    'Group path always starts and ends with "/". Hence, given group path is invalid.'
+)
+AWSIAM_ATTACH_ROLE_POLICY_MSG = (
+    "Policy with ARN {policy_arn} successfully attached with role {role_name}"
+)
+AWSIAM_DETACH_ROLE_POLICY_MSG = (
+    "Policy with ARN {policy_arn} successfully detached from role {role_name}"
+)
+AWSIAM_ATTACH_USER_POLICY_MSG = (
+    "Policy with ARN {policy_arn} successfully assigned to user {username}"
+)
+AWSIAM_DETACH_USER_POLICY_MSG = (
+    "Policy with ARN {policy_arn} successfully removed from user {username}"
+)
+AWSIAM_USER_DELETED_MSG = "User {username} deleted successfully along with all its associations with login profile, access keys, groups, and policies"
 AWSIAM_ROLE_DELETED_MSG = "Role {role_name} removed successfully along with all its associations with login instance profiles and policies"
 AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG = "Login profile for user {username} cannot be found"
 AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG = "Login profile for user {username} already exists"
 AWSIAM_ROLE_DOES_NOT_EXISTS_MSG = "Name {role_name} cannot be found"
 AWSIAM_ROLE_INSTANCE_PROFILE_DOES_NOT_EXISTS_MSG = "Profile {instance_profile_name} cannot be found"
 AWSIAM_ROLE_ALREADY_EXISTS_MSG = "Role {role_name} already exists in AWS IAM account. Please provide a valid and distinct role name."
-AWSIAM_NO_NEED_TO_REMOVE_ROLE_MSG = "Role {role_name} does not exist in AWS IAM account and hence, can not be removed"
-AWSIAM_ROLE_INSTANCE_PROFILE_ALREADY_EXISTS_MSG = (
-    "Error occurred while creation of instance profile with name {role_name} because it already exists in AWS IAM account"
+AWSIAM_NO_NEED_TO_REMOVE_ROLE_MSG = (
+    "Role {role_name} does not exist in AWS IAM account and hence, can not be removed"
 )
-AWSIAM_ROLE_AND_PROFILE_ALREADY_EXISTS_MSG = (
-    "Both role as well as instance profile already exist with the given name {role_name}. Please provide a valid and distinct role name."
+AWSIAM_ROLE_INSTANCE_PROFILE_ALREADY_EXISTS_MSG = "Error occurred while creation of instance profile with name {role_name} because it already exists in AWS IAM account"
+AWSIAM_ROLE_AND_PROFILE_ALREADY_EXISTS_MSG = "Both role as well as instance profile already exist with the given name {role_name}. Please provide a valid and distinct role name."
+AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG = "Error occurred while trimming role policy document for removal of unwanted spaces. Please provide a valid json string in policy document."
+AWSIAM_ROLE_DOES_NOT_EXIST_MSG = (
+    "Role {role_name} does not exist. Hence, policy can not be {policy_status}."
 )
-AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG = (
-    "Error occurred while trimming role policy document for removal of unwanted spaces. Please provide a valid json string in policy document."
-)
-AWSIAM_ROLE_DOES_NOT_EXIST_MSG = "Role {role_name} does not exist. Hence, policy can not be {policy_status}."
 AWSIAM_ACTION_FAILED_MSG = "Action {action_name} failed"
 AWSIAM_TIMEOUT = 30
 AWSIAM_MAX_PAGINATION_PAGES = 1000
@@ -195,12 +207,16 @@ AWSIAM_PAGINATION_LIMIT_MSG = "Pagination stopped after reaching {limit}"
 AWSIAM_RESPONSE_LIMIT_MSG = "AWS IAM response exceeded the {limit} byte limit"
 AWSIAM_RESPONSE_TIMEOUT_MSG = "AWS IAM response exceeded the {timeout} second deadline"
 AWSIAM_RESPONSE_DEADLINE_UNAVAILABLE_MSG = "Unable to enforce the AWS IAM response deadline"
-AWSIAM_INVALID_PAGINATION_MARKER_MSG = "Pagination stopped because the server did not return a new marker"
-AWSIAM_UNKNOWN_ERROR_MSG = "Unknown error occurred. Please check the asset configuration and|or action parameters"
-AWSIAM_UNKNOWN_ERROR_CODE = "Error code unavailable"
-AWSIAM_TYPE_ERROR_MSG = (
-    "Error occurred while connecting to the AWS IAM server. Please check the asset configuration and|or the action parameters"
+AWSIAM_INVALID_PAGINATION_MARKER_MSG = (
+    "Pagination stopped because the server did not return a new marker"
 )
+AWSIAM_UNKNOWN_ERROR_MSG = (
+    "Unknown error occurred. Please check the asset configuration and|or action parameters"
+)
+AWSIAM_UNKNOWN_ERROR_CODE = "Error code unavailable"
+AWSIAM_TYPE_ERROR_MSG = "Error occurred while connecting to the AWS IAM server. Please check the asset configuration and|or the action parameters"
 AWSIAM_ERROR_EC2_ROLE_CREDENTIALS_FAILED = "Failed to get EC2 role credentials"
 AWSIAM_ERROR_TEMP_CREDENTIALS_FAILED = "Failed to get temporary credentials: {err}"
-AWSIAM_ERROR_BAD_ASSET_CONFIG = "Please provide access keys or select assume role check box in asset configuration"
+AWSIAM_ERROR_BAD_ASSET_CONFIG = (
+    "Please provide access keys or select assume role check box in asset configuration"
+)
