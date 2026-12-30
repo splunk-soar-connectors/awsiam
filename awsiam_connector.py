@@ -30,7 +30,7 @@ import xmltodict
 from boto3 import Session
 from bs4 import BeautifulSoup
 
-from awsiam_consts import *
+import awsiam_consts as consts
 
 try:
     from urllib import unquote, urlencode
@@ -75,9 +75,9 @@ class AwsIamConnector(BaseConnector):
 
     def _get_temp_credentials(self, action_result, param=None):
         temp_credentials = dict()
-        if param and AWSIAM_PARAM_CREDENTIALS in param:
+        if param and consts.AWSIAM_PARAM_CREDENTIALS in param:
             try:
-                temp_credentials = ast.literal_eval(param[AWSIAM_PARAM_CREDENTIALS])
+                temp_credentials = ast.literal_eval(param[consts.AWSIAM_PARAM_CREDENTIALS])
                 self._access_key = temp_credentials.get("AccessKeyId", "")
                 self._secret_key = temp_credentials.get("SecretAccessKey", "")
                 self._session_token = temp_credentials.get("SessionToken", "")
@@ -85,7 +85,7 @@ class AwsIamConnector(BaseConnector):
                 self.save_progress("Using temporary assume role credentials for action")
             except Exception as e:
                 err = self._get_error_message_from_exception(e)
-                err_msg = AWSIAM_ERROR_TEMP_CREDENTIALS_FAILED.format(err=err)
+                err_msg = consts.AWSIAM_ERROR_TEMP_CREDENTIALS_FAILED.format(err=err)
                 self.debug_print(err_msg)
                 return action_result.set_status(phantom.APP_ERROR, err_msg)
 
@@ -93,7 +93,7 @@ class AwsIamConnector(BaseConnector):
 
     @staticmethod
     def _sanitize_action_parameters(param):
-        sensitive_keys = {AWSIAM_PARAM_CREDENTIALS, AWSIAM_PARAM_PASSWORD}
+        sensitive_keys = {consts.AWSIAM_PARAM_CREDENTIALS, consts.AWSIAM_PARAM_PASSWORD}
         return {key: value for key, value in param.items() if key not in sensitive_keys}
 
     def __save_action_handler_progress(self):
@@ -116,15 +116,15 @@ class AwsIamConnector(BaseConnector):
         :param e: Exception object
         :return: error message
         """
-        error_msg = AWSIAM_UNKNOWN_ERROR_MSG
-        error_code = AWSIAM_UNKNOWN_ERROR_CODE
+        error_msg = consts.AWSIAM_UNKNOWN_ERROR_MSG
+        error_code = consts.AWSIAM_UNKNOWN_ERROR_CODE
         try:
             if e.args:
                 if len(e.args) > 1:
                     error_code = e.args[0]
                     error_msg = e.args[1]
                 elif len(e.args) == 1:
-                    error_code = AWSIAM_UNKNOWN_ERROR_CODE
+                    error_code = consts.AWSIAM_UNKNOWN_ERROR_CODE
                     error_msg = e.args[0]
         except:
             pass
@@ -132,9 +132,9 @@ class AwsIamConnector(BaseConnector):
         try:
             error_msg = error_msg
         except TypeError:
-            error_msg = AWSIAM_TYPE_ERROR_MSG
+            error_msg = consts.AWSIAM_TYPE_ERROR_MSG
         except:
-            error_msg = AWSIAM_UNKNOWN_ERROR_MSG
+            error_msg = consts.AWSIAM_UNKNOWN_ERROR_MSG
 
         return f"Error Code: {error_code}. Error Message: {error_msg}"
 
@@ -178,9 +178,15 @@ class AwsIamConnector(BaseConnector):
             return RetVal(phantom.APP_SUCCESS, text)
 
         # At this point, it is the error response
-        error_type = text[AWSIAM_JSON_ERROR_RESPONSE][AWSIAM_JSON_ERROR][AWSIAM_JSON_ERROR_TYPE]
-        error_code = text[AWSIAM_JSON_ERROR_RESPONSE][AWSIAM_JSON_ERROR][AWSIAM_JSON_ERROR_CODE]
-        error_message = text[AWSIAM_JSON_ERROR_RESPONSE][AWSIAM_JSON_ERROR][AWSIAM_JSON_ERROR_MSG]
+        error_type = text[consts.AWSIAM_JSON_ERROR_RESPONSE][consts.AWSIAM_JSON_ERROR][
+            consts.AWSIAM_JSON_ERROR_TYPE
+        ]
+        error_code = text[consts.AWSIAM_JSON_ERROR_RESPONSE][consts.AWSIAM_JSON_ERROR][
+            consts.AWSIAM_JSON_ERROR_CODE
+        ]
+        error_message = text[consts.AWSIAM_JSON_ERROR_RESPONSE][consts.AWSIAM_JSON_ERROR][
+            consts.AWSIAM_JSON_ERROR_MSG
+        ]
 
         error = f"ErrorType: {error_type}\nErrorCode: {error_code}\nErrorMessage: {error_message}"
 
@@ -307,19 +313,23 @@ class AwsIamConnector(BaseConnector):
         if threading.current_thread() is not threading.main_thread() or not hasattr(
             signal, "setitimer"
         ):
-            raise AwsIamRequestDeadlineExceeded(AWSIAM_RESPONSE_DEADLINE_UNAVAILABLE_MSG)
+            raise AwsIamRequestDeadlineExceeded(consts.AWSIAM_RESPONSE_DEADLINE_UNAVAILABLE_MSG)
 
         previous_timer = signal.getitimer(signal.ITIMER_REAL)
         if previous_timer[0] > 0:
-            raise AwsIamRequestDeadlineExceeded(AWSIAM_RESPONSE_DEADLINE_UNAVAILABLE_MSG)
+            raise AwsIamRequestDeadlineExceeded(consts.AWSIAM_RESPONSE_DEADLINE_UNAVAILABLE_MSG)
 
         previous_handler = signal.getsignal(signal.SIGALRM)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise AwsIamRequestDeadlineExceeded(AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=timeout))
+            raise AwsIamRequestDeadlineExceeded(
+                consts.AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=timeout)
+            )
 
         def _raise_timeout(_signum, _frame):
-            raise AwsIamRequestDeadlineExceeded(AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=timeout))
+            raise AwsIamRequestDeadlineExceeded(
+                consts.AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=timeout)
+            )
 
         signal.signal(signal.SIGALRM, _raise_timeout)
         signal.setitimer(signal.ITIMER_REAL, remaining)
@@ -337,7 +347,7 @@ class AwsIamConnector(BaseConnector):
                     response.close()
                     return action_result.set_status(
                         phantom.APP_ERROR,
-                        AWSIAM_RESPONSE_LIMIT_MSG.format(limit=max_response_bytes),
+                        consts.AWSIAM_RESPONSE_LIMIT_MSG.format(limit=max_response_bytes),
                     )
             except ValueError:
                 pass
@@ -348,7 +358,7 @@ class AwsIamConnector(BaseConnector):
             for chunk in response.iter_content(chunk_size=64 * 1024):
                 if time.monotonic() >= deadline:
                     raise AwsIamRequestDeadlineExceeded(
-                        AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=AWSIAM_TIMEOUT)
+                        consts.AWSIAM_RESPONSE_TIMEOUT_MSG.format(timeout=consts.AWSIAM_TIMEOUT)
                     )
                 if not chunk:
                     continue
@@ -357,7 +367,7 @@ class AwsIamConnector(BaseConnector):
                     response.close()
                     return action_result.set_status(
                         phantom.APP_ERROR,
-                        AWSIAM_RESPONSE_LIMIT_MSG.format(limit=max_response_bytes),
+                        consts.AWSIAM_RESPONSE_LIMIT_MSG.format(limit=max_response_bytes),
                     )
                 chunks.append(chunk)
         except AwsIamRequestDeadlineExceeded:
@@ -391,10 +401,10 @@ class AwsIamConnector(BaseConnector):
         :param service_name: Service name whose requests are called
         return: Signature key generated using AWS Signature Version 4
         """
-        k_date = self._aws_sign(f"{AWSIAM_SIGNATURE_V4}{self._secret_key}", date_stamp)
+        k_date = self._aws_sign(f"{consts.AWSIAM_SIGNATURE_V4}{self._secret_key}", date_stamp)
         k_region = self._aws_sign(k_date, region_name)
         k_service = self._aws_sign(k_region, service_name)
-        k_signing = self._aws_sign(k_service, AWSIAM_SIGNATURE_V4_REQUEST)
+        k_signing = self._aws_sign(k_service, consts.AWSIAM_SIGNATURE_V4_REQUEST)
         return k_signing
 
     def _get_headers(self, current_time, params):
@@ -413,7 +423,7 @@ class AwsIamConnector(BaseConnector):
         # a) Create the canonical headers and signed headers. Header names
         # must be trimmed and lowercase, and sorted in code point order from
         # low to high. Note that there is a trailing \n.
-        canonical_headers = f"host:{AWSIAM_HOST}\nx-amz-date:{amzdate}\n"
+        canonical_headers = f"host:{consts.AWSIAM_HOST}\nx-amz-date:{amzdate}\n"
 
         # b) Create payload hash (hash of the request body content). For GET
         # requests, the payload is an empty string ('').
@@ -421,19 +431,19 @@ class AwsIamConnector(BaseConnector):
 
         # c) Combine elements to create canonical request
         canonical_request = "{}\n/\n{}\n{}\n{}\n{}".format(
-            "GET", params, canonical_headers, AWSIAM_SIGNED_HEADERS, payload_hash
+            "GET", params, canonical_headers, consts.AWSIAM_SIGNED_HEADERS, payload_hash
         )
 
         # 2. Create the string_to_sign
         # Match the algorithm to the hashing algorithm, either SHA-1 or SHA-256 (recommended)
-        credential_scope = (
-            f"{datestamp}/{AWSIAM_REGION}/{AWSIAM_SERVICE}/{AWSIAM_SIGNATURE_V4_REQUEST}"
-        )
-        string_to_sign = f"{AWSIAM_REQUESTS_SIGNING_ALGO}\n{amzdate}\n{credential_scope}\n{hashlib.sha256(self._assure_utf(canonical_request)).hexdigest()}"
+        credential_scope = f"{datestamp}/{consts.AWSIAM_REGION}/{consts.AWSIAM_SERVICE}/{consts.AWSIAM_SIGNATURE_V4_REQUEST}"
+        string_to_sign = f"{consts.AWSIAM_REQUESTS_SIGNING_ALGO}\n{amzdate}\n{credential_scope}\n{hashlib.sha256(self._assure_utf(canonical_request)).hexdigest()}"
 
         # 3. Calculate the signature
         # a) Create the signing key using the function defined above.
-        signing_key = self._get_signature_key(datestamp, AWSIAM_REGION, AWSIAM_SERVICE)
+        signing_key = self._get_signature_key(
+            datestamp, consts.AWSIAM_REGION, consts.AWSIAM_SERVICE
+        )
 
         # b) Sign the string_to_sign using the signing_key
         signature = hmac.new(
@@ -441,17 +451,17 @@ class AwsIamConnector(BaseConnector):
         ).hexdigest()
 
         authorization_header = (
-            f"{AWSIAM_REQUESTS_SIGNING_ALGO} Credential={self._access_key}/{credential_scope}"
-            f", SignedHeaders={AWSIAM_SIGNED_HEADERS}, Signature={signature}"
+            f"{consts.AWSIAM_REQUESTS_SIGNING_ALGO} Credential={self._access_key}/{credential_scope}"
+            f", SignedHeaders={consts.AWSIAM_SIGNED_HEADERS}, Signature={signature}"
         )
 
         headers = dict()
-        headers[AWSIAM_JSON_AMZ_DATE] = amzdate
-        headers[AWSIAM_JSON_AUTHORIZATION] = authorization_header
+        headers[consts.AWSIAM_JSON_AMZ_DATE] = amzdate
+        headers[consts.AWSIAM_JSON_AUTHORIZATION] = authorization_header
 
         # If using temporary STS credentials, add additional HTTP header parameter for security token
         if self._session_token:
-            headers[AWSIAM_JSON_STS_TOKEN] = self._session_token
+            headers[consts.AWSIAM_JSON_STS_TOKEN] = self._session_token
         return headers
 
     def _make_rest_call(
@@ -477,14 +487,14 @@ class AwsIamConnector(BaseConnector):
 
         resp_json = None
         request_response = None
-        timeout = AWSIAM_TIMEOUT if timeout is None else float(timeout)
+        timeout = consts.AWSIAM_TIMEOUT if timeout is None else float(timeout)
         max_response_bytes = (
-            AWSIAM_MAX_RESPONSE_BYTES if max_response_bytes is None else max_response_bytes
+            consts.AWSIAM_MAX_RESPONSE_BYTES if max_response_bytes is None else max_response_bytes
         )
 
         if params is None:
             params = OrderedDict()
-        params[AWSIAM_JSON_VERSION] = AWSIAM_API_VERSION
+        params[consts.AWSIAM_JSON_VERSION] = consts.AWSIAM_API_VERSION
 
         # Sort the params based on the keys in alphabetical order because of Signature Signing Process of AWS IAM
         params = collections.OrderedDict(sorted(params.items()))
@@ -505,7 +515,7 @@ class AwsIamConnector(BaseConnector):
             self._last_response_size = 0
             with self._request_deadline(request_deadline, timeout) as enforced_deadline:
                 request_response = request_func(
-                    AWSIAM_SERVER_URL,
+                    consts.AWSIAM_SERVER_URL,
                     data=data,
                     params=params,
                     stream=True,
@@ -529,9 +539,11 @@ class AwsIamConnector(BaseConnector):
             return RetVal(action_result.set_status(phantom.APP_ERROR, str(e)), resp_json)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            password = params.get(AWSIAM_JSON_PASSWORD)
+            password = params.get(consts.AWSIAM_JSON_PASSWORD)
             if password:
-                encoded_password = urlencode({AWSIAM_JSON_PASSWORD: password}).partition("=")[2]
+                encoded_password = urlencode({consts.AWSIAM_JSON_PASSWORD: password}).partition(
+                    "="
+                )[2]
                 for sensitive_value in (str(password), encoded_password):
                     error_message = error_message.replace(sensitive_value, "********")
             return RetVal(
@@ -551,7 +563,7 @@ class AwsIamConnector(BaseConnector):
         action_result = self.add_action_result(
             ActionResult(self._sanitize_action_parameters(param))
         )
-        self.save_progress(AWSIAM_CONNECTING_ENDPOINT_MSG)
+        self.save_progress(consts.AWSIAM_CONNECTING_ENDPOINT_MSG)
 
         params = dict()
         config = self.get_config()
@@ -559,20 +571,20 @@ class AwsIamConnector(BaseConnector):
         # Need to use different testing endpoint when using non-user credentials (assume role checkbox),
         # since there is no user associated with the credentials
         if config.get("use_role"):
-            params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_ROLES_ENDPOINT
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_ROLES_ENDPOINT
         else:
-            params[AWSIAM_JSON_ACTION] = AWSIAM_TEST_CONNECTIVITY_ENDPOINT
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_TEST_CONNECTIVITY_ENDPOINT
 
         # make rest call
         ret_val, _response = self._make_rest_call(
-            action_result=action_result, params=params, timeout=AWSIAM_TIMEOUT
+            action_result=action_result, params=params, timeout=consts.AWSIAM_TIMEOUT
         )
 
         if phantom.is_fail(ret_val):
-            self.save_progress(AWSIAM_TEST_CONNECTIVITY_FAILED_MSG)
+            self.save_progress(consts.AWSIAM_TEST_CONNECTIVITY_FAILED_MSG)
             return action_result.get_status()
 
-        self.save_progress(AWSIAM_TEST_CONNECTIVITY_PASSED_MSG)
+        self.save_progress(consts.AWSIAM_TEST_CONNECTIVITY_PASSED_MSG)
         return action_result.set_status(phantom.APP_SUCCESS)
 
     def _handle_disable_user(self, param):
@@ -592,13 +604,13 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         response_dict = dict()
-        username = param[AWSIAM_PARAM_USERNAME]
-        disable_access_keys = param.get(AWSIAM_PARAM_DISABLE_ACCESS_KEYS, True)
+        username = param[consts.AWSIAM_PARAM_USERNAME]
+        disable_access_keys = param.get(consts.AWSIAM_PARAM_DISABLE_ACCESS_KEYS, True)
 
         # 1. Disable user
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_DISABLE_USER_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DISABLE_USER_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -607,42 +619,50 @@ class AwsIamConnector(BaseConnector):
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for disable user action
             if (
-                AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+                consts.AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(
+                    username=username
+                ).lower()
                 not in action_result.get_message().lower()
             ):
                 return action_result.get_status()
 
             resp_dict = dict()
-            resp_dict[AWSIAM_JSON_REQUEST_ID] = response[AWSIAM_JSON_ERROR_RESPONSE][
-                AWSIAM_JSON_REQUEST_ID
+            resp_dict[consts.AWSIAM_JSON_REQUEST_ID] = response[consts.AWSIAM_JSON_ERROR_RESPONSE][
+                consts.AWSIAM_JSON_REQUEST_ID
             ]
             response_dict.update(resp_dict)
         else:
             response_dict.update(
-                response[AWSIAM_JSON_DELETE_LOGIN_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+                response[consts.AWSIAM_JSON_DELETE_LOGIN_PROFILE_RESPONSE][
+                    consts.AWSIAM_JSON_RESPONSE_METADATA
+                ]
             )
 
         # 2. Inactivate the access keys of user based on boolean parameter 'disable_access_keys' provided
         # a) List all user access keys
         if disable_access_keys:
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_ACCESS_KEYS_ENDPOINT
-            params[AWSIAM_JSON_USERNAME] = username
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_ACCESS_KEYS_ENDPOINT
+            params[consts.AWSIAM_JSON_USERNAME] = username
 
-            access_keys_dict = self._get_list_items(action_result, params, AWSIAM_JSON_ACCESS_KEYS)
+            access_keys_dict = self._get_list_items(
+                action_result, params, consts.AWSIAM_JSON_ACCESS_KEYS
+            )
 
             if access_keys_dict is None:
                 return action_result.get_status()
 
-            list_access_keys = access_keys_dict[AWSIAM_JSON_LIST_RESPONSE]
+            list_access_keys = access_keys_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
             for access_key in list_access_keys:
                 # b) Inactivate every access key
                 params = OrderedDict()
-                params[AWSIAM_JSON_ACCESS_KEY_ID] = access_key[AWSIAM_JSON_ACCESS_KEY_ID]
-                params[AWSIAM_JSON_ACTION] = AWSIAM_UPDATE_ACCESS_KEYS_ENDPOINT
-                params[AWSIAM_JSON_STATUS] = AWSIAM_JSON_INACTIVE
-                params[AWSIAM_JSON_USERNAME] = username
+                params[consts.AWSIAM_JSON_ACCESS_KEY_ID] = access_key[
+                    consts.AWSIAM_JSON_ACCESS_KEY_ID
+                ]
+                params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_UPDATE_ACCESS_KEYS_ENDPOINT
+                params[consts.AWSIAM_JSON_STATUS] = consts.AWSIAM_JSON_INACTIVE
+                params[consts.AWSIAM_JSON_USERNAME] = username
 
                 # make rest call
                 ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -651,7 +671,9 @@ class AwsIamConnector(BaseConnector):
                     return action_result.get_status()
 
                 response_dict.update(
-                    response[AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+                    response[consts.AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][
+                        consts.AWSIAM_JSON_RESPONSE_METADATA
+                    ]
                 )
 
         revoke_policy_document = json.dumps(
@@ -673,10 +695,10 @@ class AwsIamConnector(BaseConnector):
             separators=(",", ":"),
         )
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_PUT_USER_POLICY_ENDPOINT
-        params[AWSIAM_JSON_POLICY_DOCUMENT] = revoke_policy_document
-        params[AWSIAM_JSON_POLICY_NAME] = AWSIAM_REVOKE_SESSIONS_POLICY_NAME
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_PUT_USER_POLICY_ENDPOINT
+        params[consts.AWSIAM_JSON_POLICY_DOCUMENT] = revoke_policy_document
+        params[consts.AWSIAM_JSON_POLICY_NAME] = consts.AWSIAM_REVOKE_SESSIONS_POLICY_NAME
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
 
@@ -684,7 +706,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         response_dict.update(
-            response[AWSIAM_JSON_PUT_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_PUT_USER_POLICY_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         action_result.add_data(response_dict)
@@ -693,7 +717,7 @@ class AwsIamConnector(BaseConnector):
             f"Action handler for: {self.get_action_identifier()} has been successfully executed."
         )
         return action_result.set_status(
-            phantom.APP_SUCCESS, AWSIAM_USER_DISABLED_MSG.format(username=username)
+            phantom.APP_SUCCESS, consts.AWSIAM_USER_DISABLED_MSG.format(username=username)
         )
 
     def _handle_enable_user(self, param):
@@ -712,16 +736,16 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
-        password = param[AWSIAM_PARAM_PASSWORD]
-        enable_access_keys = param.get(AWSIAM_PARAM_ENABLE_ACCESS_KEYS, True)
+        username = param[consts.AWSIAM_PARAM_USERNAME]
+        password = param[consts.AWSIAM_PARAM_PASSWORD]
+        enable_access_keys = param.get(consts.AWSIAM_PARAM_ENABLE_ACCESS_KEYS, True)
         response_dict = dict()
 
         # 1. Enable user
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ENABLE_USER_ENDPOINT
-        params[AWSIAM_JSON_PASSWORD] = password
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ENABLE_USER_ENDPOINT
+        params[consts.AWSIAM_JSON_PASSWORD] = password
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -730,46 +754,54 @@ class AwsIamConnector(BaseConnector):
             # a) If Login Profile already exist, then,
             # 404 error is thrown and it needs to be handled for enable user action
             if (
-                AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG.format(username=username).lower()
+                consts.AWSIAM_USER_LOGIN_PROFILE_ALREADY_EXISTS_MSG.format(
+                    username=username
+                ).lower()
                 not in action_result.get_message().lower()
             ):
                 return action_result.get_status()
 
             resp_dict = dict()
-            resp_dict[AWSIAM_JSON_REQUEST_ID] = response[AWSIAM_JSON_ERROR_RESPONSE][
-                AWSIAM_JSON_REQUEST_ID
+            resp_dict[consts.AWSIAM_JSON_REQUEST_ID] = response[consts.AWSIAM_JSON_ERROR_RESPONSE][
+                consts.AWSIAM_JSON_REQUEST_ID
             ]
             response_dict.update(resp_dict)
         else:
-            response_dict = response[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE]
-            response_dict = response_dict[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESULT][
-                AWSIAM_JSON_LOGIN_PROFILE
+            response_dict = response[consts.AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE]
+            response_dict = response_dict[consts.AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESULT][
+                consts.AWSIAM_JSON_LOGIN_PROFILE
             ]
             response_dict.update(
-                response[AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+                response[consts.AWSIAM_JSON_CREATE_LOGIN_PROFILE_RESPONSE][
+                    consts.AWSIAM_JSON_RESPONSE_METADATA
+                ]
             )
 
         # 2. Activate the access keys of user based on boolean parameter 'enable_access_keys' provided
         # a) List all user access keys
         if enable_access_keys:
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_ACCESS_KEYS_ENDPOINT
-            params[AWSIAM_JSON_USERNAME] = username
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_ACCESS_KEYS_ENDPOINT
+            params[consts.AWSIAM_JSON_USERNAME] = username
 
-            access_keys_dict = self._get_list_items(action_result, params, AWSIAM_JSON_ACCESS_KEYS)
+            access_keys_dict = self._get_list_items(
+                action_result, params, consts.AWSIAM_JSON_ACCESS_KEYS
+            )
 
             if access_keys_dict is None:
                 return action_result.get_status()
 
-            list_access_keys = access_keys_dict[AWSIAM_JSON_LIST_RESPONSE]
+            list_access_keys = access_keys_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
             for access_key in list_access_keys:
                 # b) Activate every access key
                 params = OrderedDict()
-                params[AWSIAM_JSON_ACCESS_KEY_ID] = access_key[AWSIAM_JSON_ACCESS_KEY_ID]
-                params[AWSIAM_JSON_ACTION] = AWSIAM_UPDATE_ACCESS_KEYS_ENDPOINT
-                params[AWSIAM_JSON_STATUS] = AWSIAM_JSON_ACTIVE
-                params[AWSIAM_JSON_USERNAME] = username
+                params[consts.AWSIAM_JSON_ACCESS_KEY_ID] = access_key[
+                    consts.AWSIAM_JSON_ACCESS_KEY_ID
+                ]
+                params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_UPDATE_ACCESS_KEYS_ENDPOINT
+                params[consts.AWSIAM_JSON_STATUS] = consts.AWSIAM_JSON_ACTIVE
+                params[consts.AWSIAM_JSON_USERNAME] = username
 
                 # make rest call
                 ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -778,7 +810,9 @@ class AwsIamConnector(BaseConnector):
                     return action_result.get_status()
 
                 response_dict.update(
-                    response[AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+                    response[consts.AWSIAM_JSON_UPDATE_ACCESS_KEY_RESPONSE][
+                        consts.AWSIAM_JSON_RESPONSE_METADATA
+                    ]
                 )
 
         action_result.add_data(response_dict)
@@ -787,7 +821,7 @@ class AwsIamConnector(BaseConnector):
             f"Action handler for: {self.get_action_identifier()} has been successfully executed."
         )
         return action_result.set_status(
-            phantom.APP_SUCCESS, AWSIAM_USER_ENABLED_MSG.format(username=username)
+            phantom.APP_SUCCESS, consts.AWSIAM_USER_ENABLED_MSG.format(username=username)
         )
 
     def _handle_assign_policy(self, param):
@@ -806,14 +840,14 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
-        policy_arn = param[AWSIAM_PARAM_POLICY_ARN]
+        username = param[consts.AWSIAM_PARAM_USERNAME]
+        policy_arn = param[consts.AWSIAM_PARAM_POLICY_ARN]
 
         # 1. Assign policy to user
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ATTACH_USER_POLICY_ENDPOINT
-        params[AWSIAM_JSON_POLICY_ARN] = policy_arn
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ATTACH_USER_POLICY_ENDPOINT
+        params[consts.AWSIAM_JSON_POLICY_ARN] = policy_arn
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -822,7 +856,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_ATTACH_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_ATTACH_USER_POLICY_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         self.save_progress(
@@ -830,7 +866,7 @@ class AwsIamConnector(BaseConnector):
         )
         return action_result.set_status(
             phantom.APP_SUCCESS,
-            AWSIAM_ATTACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username),
+            consts.AWSIAM_ATTACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username),
         )
 
     def _handle_remove_policy(self, param):
@@ -849,14 +885,14 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
-        policy_arn = param[AWSIAM_PARAM_POLICY_ARN]
+        username = param[consts.AWSIAM_PARAM_USERNAME]
+        policy_arn = param[consts.AWSIAM_PARAM_POLICY_ARN]
 
         # 1. Remove policy from user
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_DETACH_USER_POLICY_ENDPOINT
-        params[AWSIAM_JSON_POLICY_ARN] = policy_arn
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DETACH_USER_POLICY_ENDPOINT
+        params[consts.AWSIAM_JSON_POLICY_ARN] = policy_arn
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -865,7 +901,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_DETACH_USER_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_DETACH_USER_POLICY_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         self.save_progress(
@@ -873,7 +911,7 @@ class AwsIamConnector(BaseConnector):
         )
         return action_result.set_status(
             phantom.APP_SUCCESS,
-            AWSIAM_DETACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username),
+            consts.AWSIAM_DETACH_USER_POLICY_MSG.format(policy_arn=policy_arn, username=username),
         )
 
     def _handle_detach_policy(self, param):
@@ -892,8 +930,8 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        role_name = param[AWSIAM_PARAM_ROLE_NAME]
-        policy_arn = param[AWSIAM_PARAM_POLICY_ARN]
+        role_name = param[consts.AWSIAM_PARAM_ROLE_NAME]
+        policy_arn = param[consts.AWSIAM_PARAM_POLICY_ARN]
 
         # Check if role already exists or not
         role_exist = self._if_role_exist(action_result, role_name)
@@ -904,16 +942,16 @@ class AwsIamConnector(BaseConnector):
         if not role_exist:
             return action_result.set_status(
                 phantom.APP_ERROR,
-                AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(
-                    role_name=role_name, policy_status=AWSIAM_JSON_DETACHED
+                consts.AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(
+                    role_name=role_name, policy_status=consts.AWSIAM_JSON_DETACHED
                 ),
             )
 
         # 1. Detach Policy from role
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_DETACH_ROLE_POLICY_ENDPOINT
-        params[AWSIAM_JSON_POLICY_ARN] = policy_arn
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DETACH_ROLE_POLICY_ENDPOINT
+        params[consts.AWSIAM_JSON_POLICY_ARN] = policy_arn
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -922,7 +960,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_DETACH_ROLE_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_DETACH_ROLE_POLICY_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         self.save_progress(
@@ -930,7 +970,7 @@ class AwsIamConnector(BaseConnector):
         )
         return action_result.set_status(
             phantom.APP_SUCCESS,
-            AWSIAM_DETACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name),
+            consts.AWSIAM_DETACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name),
         )
 
     def _handle_attach_policy(self, param):
@@ -949,8 +989,8 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        role_name = param[AWSIAM_PARAM_ROLE_NAME]
-        policy_arn = param[AWSIAM_PARAM_POLICY_ARN]
+        role_name = param[consts.AWSIAM_PARAM_ROLE_NAME]
+        policy_arn = param[consts.AWSIAM_PARAM_POLICY_ARN]
 
         # Check if role already exists or not
         role_exist = self._if_role_exist(action_result, role_name)
@@ -961,16 +1001,16 @@ class AwsIamConnector(BaseConnector):
         if not role_exist:
             return action_result.set_status(
                 phantom.APP_ERROR,
-                AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(
-                    role_name=role_name, policy_status=AWSIAM_JSON_ATTACHED
+                consts.AWSIAM_ROLE_DOES_NOT_EXIST_MSG.format(
+                    role_name=role_name, policy_status=consts.AWSIAM_JSON_ATTACHED
                 ),
             )
 
         # 1. Attach policy to role
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ATTACH_ROLE_POLICY_ENDPOINT
-        params[AWSIAM_JSON_POLICY_ARN] = policy_arn
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ATTACH_ROLE_POLICY_ENDPOINT
+        params[consts.AWSIAM_JSON_POLICY_ARN] = policy_arn
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -979,7 +1019,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_ATTACH_ROLE_POLICY_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_ATTACH_ROLE_POLICY_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         self.save_progress(
@@ -987,7 +1029,7 @@ class AwsIamConnector(BaseConnector):
         )
         return action_result.set_status(
             phantom.APP_SUCCESS,
-            AWSIAM_ATTACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name),
+            consts.AWSIAM_ATTACH_ROLE_POLICY_MSG.format(policy_arn=policy_arn, role_name=role_name),
         )
 
     def _handle_remove_role(self, param):
@@ -1006,7 +1048,7 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        role_name = param[AWSIAM_PARAM_ROLE_NAME]
+        role_name = param[consts.AWSIAM_PARAM_ROLE_NAME]
 
         # Check if role already exists or not
         role_exist = self._if_role_exist(action_result, role_name)
@@ -1016,32 +1058,33 @@ class AwsIamConnector(BaseConnector):
         # Check if the role already exist with the same name, no need to remove role
         if not role_exist:
             return action_result.set_status(
-                phantom.APP_SUCCESS, AWSIAM_NO_NEED_TO_REMOVE_ROLE_MSG.format(role_name=role_name)
+                phantom.APP_SUCCESS,
+                consts.AWSIAM_NO_NEED_TO_REMOVE_ROLE_MSG.format(role_name=role_name),
             )
 
         # 1. Delete all attached instance profiles with the role
         # a) List all attached instance profiles with the role
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_ROLE_INSTANCE_PROFILES_ENDPOINT
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_ROLE_INSTANCE_PROFILES_ENDPOINT
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         instance_profiles_dict = self._get_list_items(
-            action_result, params, AWSIAM_JSON_INSTANCE_PROFILES
+            action_result, params, consts.AWSIAM_JSON_INSTANCE_PROFILES
         )
 
         if instance_profiles_dict is None:
             return action_result.get_status()
 
-        list_instance_profiles = instance_profiles_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_instance_profiles = instance_profiles_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for instance_profile in list_instance_profiles:
             # b) Remove role from instance profile
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_DETACH_ROLE_INSTANCE_PROFILE_ENDPOINT
-            params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(
-                instance_profile[AWSIAM_JSON_INSTANCE_PROFILE_NAME]
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DETACH_ROLE_INSTANCE_PROFILE_ENDPOINT
+            params[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(
+                instance_profile[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME]
             )
-            params[AWSIAM_JSON_ROLE_NAME] = role_name
+            params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
             # make rest call
             ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1051,9 +1094,9 @@ class AwsIamConnector(BaseConnector):
 
             # c) Delete the instance profiles also to maintain consistency with the role to role instance profile
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_DELETE_INSTANCE_PROFILE_ENDPOINT
-            params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(
-                instance_profile[AWSIAM_JSON_INSTANCE_PROFILE_NAME]
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DELETE_INSTANCE_PROFILE_ENDPOINT
+            params[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME] = self._assure_utf(
+                instance_profile[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME]
             )
 
             # make rest call
@@ -1061,29 +1104,31 @@ class AwsIamConnector(BaseConnector):
 
             if phantom.is_fail(ret_val):
                 self.save_progress(
-                    AWSIAM_ACTION_FAILED_MSG.format(action_name=self.get_action_identifier())
+                    consts.AWSIAM_ACTION_FAILED_MSG.format(action_name=self.get_action_identifier())
                 )
                 return action_result.get_status()
 
         # 2. Delete all attached policies with the role
         # a) List all attached policies with the role
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_ROLE_POLICIES_ENDPOINT
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_ROLE_POLICIES_ENDPOINT
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
-        policies_dict = self._get_list_items(action_result, params, AWSIAM_JSON_ROLE_POLICIES)
+        policies_dict = self._get_list_items(
+            action_result, params, consts.AWSIAM_JSON_ROLE_POLICIES
+        )
 
         if policies_dict is None:
             return action_result.get_status()
 
-        list_policies = policies_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_policies = policies_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for policy in list_policies:
             # b) Remove user from every policy
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_DETACH_ROLE_POLICY_ENDPOINT
-            params[AWSIAM_JSON_POLICY_ARN] = policy[AWSIAM_JSON_POLICY_ARN]
-            params[AWSIAM_JSON_ROLE_NAME] = role_name
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DETACH_ROLE_POLICY_ENDPOINT
+            params[consts.AWSIAM_JSON_POLICY_ARN] = policy[consts.AWSIAM_JSON_POLICY_ARN]
+            params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
             # make rest call
             ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1093,8 +1138,8 @@ class AwsIamConnector(BaseConnector):
 
         # 3. Delete role
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_DELETE_ROLE_ENDPOINT
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DELETE_ROLE_ENDPOINT
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1103,14 +1148,14 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_DELETE_ROLE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_DELETE_ROLE_RESPONSE][consts.AWSIAM_JSON_RESPONSE_METADATA]
         )
 
         self.save_progress(
             f"Action handler for: {self.get_action_identifier()} has been successfully executed."
         )
         return action_result.set_status(
-            phantom.APP_SUCCESS, AWSIAM_ROLE_DELETED_MSG.format(role_name=role_name)
+            phantom.APP_SUCCESS, consts.AWSIAM_ROLE_DELETED_MSG.format(role_name=role_name)
         )
 
     def _if_role_exist(self, action_result, role_name):
@@ -1122,8 +1167,8 @@ class AwsIamConnector(BaseConnector):
         """
 
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_ROLE_ENDPOINT
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_ROLE_ENDPOINT
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         # make rest call
         ret_val, _response = self._make_rest_call(action_result=action_result, params=params)
@@ -1132,7 +1177,7 @@ class AwsIamConnector(BaseConnector):
             # a) If role does not exist, then,
             # 404 error is thrown and it needs to be handled for the calling action
             if (
-                AWSIAM_ROLE_DOES_NOT_EXISTS_MSG.format(role_name=role_name).lower()
+                consts.AWSIAM_ROLE_DOES_NOT_EXISTS_MSG.format(role_name=role_name).lower()
                 in action_result.get_message().lower()
             ):
                 return False
@@ -1151,8 +1196,8 @@ class AwsIamConnector(BaseConnector):
         """
 
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_ROLE_INSTANCE_PROFILE_ENDPOINT
-        params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_ROLE_INSTANCE_PROFILE_ENDPOINT
+        params[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME] = role_name
 
         # make rest call
         ret_val, _response = self._make_rest_call(action_result=action_result, params=params)
@@ -1161,7 +1206,7 @@ class AwsIamConnector(BaseConnector):
             # a) If instance profile does not exist, then,
             # 404 error is thrown and it needs to be handled for add role action
             if (
-                AWSIAM_ROLE_INSTANCE_PROFILE_DOES_NOT_EXISTS_MSG.format(
+                consts.AWSIAM_ROLE_INSTANCE_PROFILE_DOES_NOT_EXISTS_MSG.format(
                     instance_profile_name=role_name
                 ).lower()
                 in action_result.get_message().lower()
@@ -1189,17 +1234,19 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        role_name = param[AWSIAM_PARAM_ROLE_NAME]
-        role_policy_doc = param[AWSIAM_PARAM_ROLE_POLICY_DOC]
-        role_path = param.get(AWSIAM_PARAM_ROLE_PATH, "/").replace("\\", "/")
+        role_name = param[consts.AWSIAM_PARAM_ROLE_NAME]
+        role_policy_doc = param[consts.AWSIAM_PARAM_ROLE_POLICY_DOC]
+        role_path = param.get(consts.AWSIAM_PARAM_ROLE_PATH, "/").replace("\\", "/")
 
         # Remove unwanted spaces from json string of role policy document
         try:
             role_policy_doc_dict = json.loads(role_policy_doc)
             role_policy_doc = json.dumps(role_policy_doc_dict, separators=(",", ":"))
         except:
-            self.debug_print(AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG)
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG)
+            self.debug_print(consts.AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG
+            )
 
         # Check if role or role instance profile already exists or not
         role_exist = self._if_role_exist(action_result, role_name)
@@ -1214,27 +1261,27 @@ class AwsIamConnector(BaseConnector):
         if role_exist and role_instance_profile_exist:
             return action_result.set_status(
                 phantom.APP_ERROR,
-                AWSIAM_ROLE_AND_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name),
+                consts.AWSIAM_ROLE_AND_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name),
             )
         elif role_exist:
             return action_result.set_status(
-                phantom.APP_ERROR, AWSIAM_ROLE_ALREADY_EXISTS_MSG.format(role_name=role_name)
+                phantom.APP_ERROR, consts.AWSIAM_ROLE_ALREADY_EXISTS_MSG.format(role_name=role_name)
             )
         elif role_instance_profile_exist:
             return action_result.set_status(
                 phantom.APP_ERROR,
-                AWSIAM_ROLE_INSTANCE_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name),
+                consts.AWSIAM_ROLE_INSTANCE_PROFILE_ALREADY_EXISTS_MSG.format(role_name=role_name),
             )
 
         # Check if role_path is given in correct format
         if not role_path == "/" and (not role_path.startswith("/") or not role_path.endswith("/")):
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_INVALID_ROLE_PATH_MSG)
+            return action_result.set_status(phantom.APP_ERROR, consts.AWSIAM_INVALID_ROLE_PATH_MSG)
 
         # 1. Add a container instance profile for role creation in AWS IAM account
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ADD_ROLE_INSTANCE_PROFILE_ENDPOINT
-        params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = role_name
-        params[AWSIAM_JSON_PATH] = role_path
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ADD_ROLE_INSTANCE_PROFILE_ENDPOINT
+        params[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME] = role_name
+        params[consts.AWSIAM_JSON_PATH] = role_path
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1244,10 +1291,10 @@ class AwsIamConnector(BaseConnector):
 
         # 2. Add role to AWS account
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ADD_ROLE_ENDPOINT
-        params[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = role_policy_doc
-        params[AWSIAM_JSON_ROLE_PATH] = role_path
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ADD_ROLE_ENDPOINT
+        params[consts.AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = role_policy_doc
+        params[consts.AWSIAM_JSON_ROLE_PATH] = role_path
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1255,18 +1302,18 @@ class AwsIamConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        response_dict = response[AWSIAM_JSON_CREATE_ROLE_RESPONSE][AWSIAM_JSON_CREATE_ROLE_RESULT][
-            AWSIAM_JSON_ROLE
-        ]
-        response_dict[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(
-            response_dict[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT]
+        response_dict = response[consts.AWSIAM_JSON_CREATE_ROLE_RESPONSE][
+            consts.AWSIAM_JSON_CREATE_ROLE_RESULT
+        ][consts.AWSIAM_JSON_ROLE]
+        response_dict[consts.AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(
+            response_dict[consts.AWSIAM_JSON_ASSUME_POLICY_DOCUMENT]
         )
 
         # 3. Attach role with created container instance profile in step 1
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ATTACH_ROLE_INSTANCE_PROFILE_ENDPOINT
-        params[AWSIAM_JSON_INSTANCE_PROFILE_NAME] = role_name
-        params[AWSIAM_JSON_ROLE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ATTACH_ROLE_INSTANCE_PROFILE_ENDPOINT
+        params[consts.AWSIAM_JSON_INSTANCE_PROFILE_NAME] = role_name
+        params[consts.AWSIAM_JSON_ROLE_NAME] = role_name
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1275,7 +1322,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         response_dict.update(
-            response[AWSIAM_JSON_ADD_ROLE_INSTANCE_PROFILE_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_ADD_ROLE_INSTANCE_PROFILE_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
         action_result.add_data(response_dict)
 
@@ -1283,7 +1332,7 @@ class AwsIamConnector(BaseConnector):
             f"Action handler for: {self.get_action_identifier()} has been successfully executed."
         )
         return action_result.set_status(
-            phantom.APP_SUCCESS, AWSIAM_ADD_ROLE_MSG.format(role_name=role_name)
+            phantom.APP_SUCCESS, consts.AWSIAM_ADD_ROLE_MSG.format(role_name=role_name)
         )
 
     def _handle_delete_user(self, param):
@@ -1303,12 +1352,12 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
+        username = param[consts.AWSIAM_PARAM_USERNAME]
 
         # 1. Delete login profile of the user
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_DISABLE_USER_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DISABLE_USER_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1317,7 +1366,9 @@ class AwsIamConnector(BaseConnector):
             phantom.is_fail(ret_val)
             # a) If Login Profile does not exist, then,
             # 404 error is thrown and it needs to be handled for delete user action
-            and AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(username=username).lower()
+            and consts.AWSIAM_USER_LOGIN_PROFILE_ALREADY_DELETED_MSG.format(
+                username=username
+            ).lower()
             not in action_result.get_message().lower()
         ):
             return action_result.get_status()
@@ -1325,22 +1376,22 @@ class AwsIamConnector(BaseConnector):
         # 2. Delete all attached policies of user
         # a) List all user policies
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_USER_POLICIES_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_USER_POLICIES_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
-        policies_dict = self._get_list_items(action_result, params, AWSIAM_JSON_POLICIES)
+        policies_dict = self._get_list_items(action_result, params, consts.AWSIAM_JSON_POLICIES)
 
         if policies_dict is None:
             return action_result.get_status()
 
-        list_policies = policies_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_policies = policies_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for policy in list_policies:
             # b) Remove user from every policy
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_DETACH_USER_POLICY_ENDPOINT
-            params[AWSIAM_JSON_POLICY_ARN] = policy[AWSIAM_JSON_POLICY_ARN]
-            params[AWSIAM_JSON_USERNAME] = username
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DETACH_USER_POLICY_ENDPOINT
+            params[consts.AWSIAM_JSON_POLICY_ARN] = policy[consts.AWSIAM_JSON_POLICY_ARN]
+            params[consts.AWSIAM_JSON_USERNAME] = username
 
             # make rest call
             ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1351,22 +1402,22 @@ class AwsIamConnector(BaseConnector):
         # 3. Remove user from all groups
         # a) List all user groups
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_USER_GROUPS_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_USER_GROUPS_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
-        groups_dict = self._get_list_items(action_result, params, AWSIAM_JSON_GROUPS)
+        groups_dict = self._get_list_items(action_result, params, consts.AWSIAM_JSON_GROUPS)
 
         if groups_dict is None:
             return action_result.get_status()
 
-        list_groups = groups_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_groups = groups_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for group in list_groups:
             # b) Remove user from every group
             params = OrderedDict()
-            params[AWSIAM_JSON_ACTION] = AWSIAM_REMOVE_USER_FROM_GROUP_ENDPOINT
-            params[AWSIAM_JSON_GROUP_NAME] = group[AWSIAM_JSON_GROUP_NAME]
-            params[AWSIAM_JSON_USERNAME] = username
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_REMOVE_USER_FROM_GROUP_ENDPOINT
+            params[consts.AWSIAM_JSON_GROUP_NAME] = group[consts.AWSIAM_JSON_GROUP_NAME]
+            params[consts.AWSIAM_JSON_USERNAME] = username
 
             # make rest call
             ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1377,22 +1428,24 @@ class AwsIamConnector(BaseConnector):
         # 4. Remove user access keys
         # a) List all user access keys
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_ACCESS_KEYS_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_ACCESS_KEYS_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
-        access_keys_dict = self._get_list_items(action_result, params, AWSIAM_JSON_ACCESS_KEYS)
+        access_keys_dict = self._get_list_items(
+            action_result, params, consts.AWSIAM_JSON_ACCESS_KEYS
+        )
 
         if access_keys_dict is None:
             return action_result.get_status()
 
-        list_access_keys = access_keys_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_access_keys = access_keys_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for access_key in list_access_keys:
             # b) Remove user from every group
             params = OrderedDict()
-            params[AWSIAM_JSON_ACCESS_KEY_ID] = access_key[AWSIAM_JSON_ACCESS_KEY_ID]
-            params[AWSIAM_JSON_ACTION] = AWSIAM_DELETE_ACCESS_KEYS_ENDPOINT
-            params[AWSIAM_JSON_USERNAME] = username
+            params[consts.AWSIAM_JSON_ACCESS_KEY_ID] = access_key[consts.AWSIAM_JSON_ACCESS_KEY_ID]
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DELETE_ACCESS_KEYS_ENDPOINT
+            params[consts.AWSIAM_JSON_USERNAME] = username
 
             # make rest call
             ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1402,8 +1455,8 @@ class AwsIamConnector(BaseConnector):
 
         # 5. Delete user
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_DELETE_USER_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_DELETE_USER_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1412,14 +1465,14 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_DELETE_USER_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_DELETE_USER_RESPONSE][consts.AWSIAM_JSON_RESPONSE_METADATA]
         )
 
         self.save_progress(
             f"Action handler for: {self.get_action_identifier()} has been successfully executed."
         )
         return action_result.set_status(
-            phantom.APP_SUCCESS, AWSIAM_USER_DELETED_MSG.format(username=username)
+            phantom.APP_SUCCESS, consts.AWSIAM_USER_DELETED_MSG.format(username=username)
         )
 
     def _handle_remove_user(self, param):
@@ -1439,14 +1492,14 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
-        group_name = param[AWSIAM_PARAM_GROUP_NAME]
+        username = param[consts.AWSIAM_PARAM_USERNAME]
+        group_name = param[consts.AWSIAM_PARAM_GROUP_NAME]
 
         # 1. Remove user from group
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_REMOVE_USER_FROM_GROUP_ENDPOINT
-        params[AWSIAM_JSON_GROUP_NAME] = group_name
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_REMOVE_USER_FROM_GROUP_ENDPOINT
+        params[consts.AWSIAM_JSON_GROUP_NAME] = group_name
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1455,7 +1508,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_REMOVE_USER_FROM_GROUP_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_REMOVE_USER_FROM_GROUP_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         self.save_progress(
@@ -1463,7 +1518,9 @@ class AwsIamConnector(BaseConnector):
         )
         return action_result.set_status(
             phantom.APP_SUCCESS,
-            AWSIAM_USER_REMOVED_FROM_GROUP_MSG.format(username=username, group_name=group_name),
+            consts.AWSIAM_USER_REMOVED_FROM_GROUP_MSG.format(
+                username=username, group_name=group_name
+            ),
         )
 
     def _handle_add_user(self, param):
@@ -1483,14 +1540,14 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
-        group_name = param[AWSIAM_PARAM_GROUP_NAME]
+        username = param[consts.AWSIAM_PARAM_USERNAME]
+        group_name = param[consts.AWSIAM_PARAM_GROUP_NAME]
 
         # 1. Add user to group
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_ADD_USER_TO_GROUP_ENDPOINT
-        params[AWSIAM_JSON_GROUP_NAME] = group_name
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_ADD_USER_TO_GROUP_ENDPOINT
+        params[consts.AWSIAM_JSON_GROUP_NAME] = group_name
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
         # make rest call
         ret_val, response = self._make_rest_call(action_result=action_result, params=params)
@@ -1499,7 +1556,9 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         action_result.add_data(
-            response[AWSIAM_JSON_ADD_USER_TO_GROUP_RESPONSE][AWSIAM_JSON_RESPONSE_METADATA]
+            response[consts.AWSIAM_JSON_ADD_USER_TO_GROUP_RESPONSE][
+                consts.AWSIAM_JSON_RESPONSE_METADATA
+            ]
         )
 
         self.save_progress(
@@ -1507,7 +1566,7 @@ class AwsIamConnector(BaseConnector):
         )
         return action_result.set_status(
             phantom.APP_SUCCESS,
-            AWSIAM_USER_ADDED_TO_GROUP_MSG.format(username=username, group_name=group_name),
+            consts.AWSIAM_USER_ADDED_TO_GROUP_MSG.format(username=username, group_name=group_name),
         )
 
     def _handle_get_user(self, param):
@@ -1526,43 +1585,43 @@ class AwsIamConnector(BaseConnector):
         if not self._get_temp_credentials(action_result, param):
             return action_result.get_status()
 
-        username = param[AWSIAM_PARAM_USERNAME]
+        username = param[consts.AWSIAM_PARAM_USERNAME]
         user_details = dict()
 
         # 1. Fetch entire details for user groups and attached policies
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_USER_GROUPS_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_USER_GROUPS_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
-        groups_dict = self._get_list_items(action_result, params, AWSIAM_JSON_GROUPS)
+        groups_dict = self._get_list_items(action_result, params, consts.AWSIAM_JSON_GROUPS)
 
         if groups_dict is None:
             return action_result.get_status()
 
-        list_groups = groups_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_groups = groups_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for group in list_groups:
-            group[AWSIAM_JSON_REQUEST_ID] = groups_dict[AWSIAM_JSON_REQUEST_ID]
+            group[consts.AWSIAM_JSON_REQUEST_ID] = groups_dict[consts.AWSIAM_JSON_REQUEST_ID]
 
-        user_details[AWSIAM_JSON_GROUPS] = list_groups
+        user_details[consts.AWSIAM_JSON_GROUPS] = list_groups
         no_of_groups = len(list_groups)
 
         # 2. Fetch user policies
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_GET_USER_POLICIES_ENDPOINT
-        params[AWSIAM_JSON_USERNAME] = username
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_GET_USER_POLICIES_ENDPOINT
+        params[consts.AWSIAM_JSON_USERNAME] = username
 
-        policies_dict = self._get_list_items(action_result, params, AWSIAM_JSON_POLICIES)
+        policies_dict = self._get_list_items(action_result, params, consts.AWSIAM_JSON_POLICIES)
 
         if policies_dict is None:
             return action_result.get_status()
 
-        list_policies = policies_dict[AWSIAM_JSON_LIST_RESPONSE]
+        list_policies = policies_dict[consts.AWSIAM_JSON_LIST_RESPONSE]
 
         for policy in list_policies:
-            policy[AWSIAM_JSON_REQUEST_ID] = policies_dict[AWSIAM_JSON_REQUEST_ID]
+            policy[consts.AWSIAM_JSON_REQUEST_ID] = policies_dict[consts.AWSIAM_JSON_REQUEST_ID]
 
-        user_details[AWSIAM_JSON_POLICIES] = list_policies
+        user_details[consts.AWSIAM_JSON_POLICIES] = list_policies
         no_of_policies = len(list_policies)
 
         # Add response data to action_result
@@ -1585,7 +1644,7 @@ class AwsIamConnector(BaseConnector):
         :return: Status(phantom.APP_SUCCESS/phantom.APP_ERROR)
         """
 
-        group_path = param.get(AWSIAM_PARAM_GROUP_PATH, "/")
+        group_path = param.get(consts.AWSIAM_PARAM_GROUP_PATH, "/")
 
         self.__save_action_handler_progress()
         action_result = self.add_action_result(
@@ -1601,20 +1660,20 @@ class AwsIamConnector(BaseConnector):
             and not group_path == "/"
             and (not group_path.startswith("/") or not group_path.endswith("/"))
         ):
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_INVALID_GROUP_PATH_MSG)
+            return action_result.set_status(phantom.APP_ERROR, consts.AWSIAM_INVALID_GROUP_PATH_MSG)
 
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_GROUPS_ENDPOINT
-        params[AWSIAM_JSON_USER_PATH_PREFIX] = group_path
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_GROUPS_ENDPOINT
+        params[consts.AWSIAM_JSON_USER_PATH_PREFIX] = group_path
 
         # Fetch list of groups of AWS account
-        groups_dict = self._get_list_items(action_result, params, AWSIAM_JSON_PATHS_GROUPS)
+        groups_dict = self._get_list_items(action_result, params, consts.AWSIAM_JSON_PATHS_GROUPS)
 
         if groups_dict is None:
             return action_result.get_status()
 
-        for group in groups_dict[AWSIAM_JSON_LIST_RESPONSE]:
-            group[AWSIAM_JSON_REQUEST_ID] = groups_dict[AWSIAM_JSON_REQUEST_ID]
+        for group in groups_dict[consts.AWSIAM_JSON_LIST_RESPONSE]:
+            group[consts.AWSIAM_JSON_REQUEST_ID] = groups_dict[consts.AWSIAM_JSON_REQUEST_ID]
             action_result.add_data(group)
 
         summary = action_result.update_summary({})
@@ -1642,29 +1701,29 @@ class AwsIamConnector(BaseConnector):
             return action_result.get_status()
 
         params = OrderedDict()
-        user_path = param.get(AWSIAM_PARAM_USER_PATH)
+        user_path = param.get(consts.AWSIAM_PARAM_USER_PATH)
         if user_path:
             user_path = user_path.replace("\\", "/")
-        group_name = param.get(AWSIAM_PARAM_GROUP_NAME)
-        endpoint_flag = AWSIAM_JSON_USERS
+        group_name = param.get(consts.AWSIAM_PARAM_GROUP_NAME)
+        endpoint_flag = consts.AWSIAM_JSON_USERS
 
         if user_path and not group_name:
-            params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_USERS_ENDPOINT
-            params[AWSIAM_JSON_USER_PATH_PREFIX] = user_path
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_USERS_ENDPOINT
+            params[consts.AWSIAM_JSON_USER_PATH_PREFIX] = user_path
         elif group_name:
-            params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_USERS_OF_GROUP_ENDPOINT
-            params[AWSIAM_JSON_GROUP_NAME] = group_name
-            endpoint_flag = AWSIAM_JSON_GROUP_USERS
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_USERS_OF_GROUP_ENDPOINT
+            params[consts.AWSIAM_JSON_GROUP_NAME] = group_name
+            endpoint_flag = consts.AWSIAM_JSON_GROUP_USERS
         elif not user_path and not group_name:
-            params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_USERS_ENDPOINT
-            params[AWSIAM_JSON_USER_PATH_PREFIX] = "/"
+            params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_USERS_ENDPOINT
+            params[consts.AWSIAM_JSON_USER_PATH_PREFIX] = "/"
 
         if (
             user_path
             and not user_path == "/"
             and (not user_path.startswith("/") or not user_path.endswith("/"))
         ):
-            return action_result.set_status(phantom.APP_ERROR, AWSIAM_INVALID_USER_PATH_MSG)
+            return action_result.set_status(phantom.APP_ERROR, consts.AWSIAM_INVALID_USER_PATH_MSG)
 
         # 1. Fetch users of an AWS account
         users_dict = self._get_list_items(action_result, params, endpoint_flag)
@@ -1674,13 +1733,13 @@ class AwsIamConnector(BaseConnector):
 
         # Add the roles data in action_result
         if group_name and user_path:
-            for user in users_dict[AWSIAM_JSON_LIST_RESPONSE]:
-                if user_path.lower() == user[AWSIAM_JSON_PATH].lower():
-                    user[AWSIAM_JSON_REQUEST_ID] = users_dict[AWSIAM_JSON_REQUEST_ID]
+            for user in users_dict[consts.AWSIAM_JSON_LIST_RESPONSE]:
+                if user_path.lower() == user[consts.AWSIAM_JSON_PATH].lower():
+                    user[consts.AWSIAM_JSON_REQUEST_ID] = users_dict[consts.AWSIAM_JSON_REQUEST_ID]
                     action_result.add_data(user)
         else:
-            for user in users_dict[AWSIAM_JSON_LIST_RESPONSE]:
-                user[AWSIAM_JSON_REQUEST_ID] = users_dict[AWSIAM_JSON_REQUEST_ID]
+            for user in users_dict[consts.AWSIAM_JSON_LIST_RESPONSE]:
+                user[consts.AWSIAM_JSON_REQUEST_ID] = users_dict[consts.AWSIAM_JSON_REQUEST_ID]
                 action_result.add_data(user)
 
         # Add a dictionary that is made up of the most important values from data into the summary
@@ -1710,18 +1769,18 @@ class AwsIamConnector(BaseConnector):
 
         # 1. Fetch roles of an AWS account
         params = OrderedDict()
-        params[AWSIAM_JSON_ACTION] = AWSIAM_LIST_ROLES_ENDPOINT
+        params[consts.AWSIAM_JSON_ACTION] = consts.AWSIAM_LIST_ROLES_ENDPOINT
 
-        roles_dict = self._get_list_items(action_result, params, AWSIAM_JSON_ROLES)
+        roles_dict = self._get_list_items(action_result, params, consts.AWSIAM_JSON_ROLES)
 
         if roles_dict is None:
             return action_result.get_status()
 
         # Add the roles data in action_result
-        for role in roles_dict[AWSIAM_JSON_LIST_RESPONSE]:
-            role[AWSIAM_JSON_REQUEST_ID] = roles_dict[AWSIAM_JSON_REQUEST_ID]
-            role[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(
-                role[AWSIAM_JSON_ASSUME_POLICY_DOCUMENT]
+        for role in roles_dict[consts.AWSIAM_JSON_LIST_RESPONSE]:
+            role[consts.AWSIAM_JSON_REQUEST_ID] = roles_dict[consts.AWSIAM_JSON_REQUEST_ID]
+            role[consts.AWSIAM_JSON_ASSUME_POLICY_DOCUMENT] = unquote(
+                role[consts.AWSIAM_JSON_ASSUME_POLICY_DOCUMENT]
             )
             action_result.add_data(role)
 
@@ -1746,34 +1805,36 @@ class AwsIamConnector(BaseConnector):
         list_items = []
         pages_fetched = 0
         response_bytes = 0
-        deadline = time.monotonic() + AWSIAM_PAGINATION_TIMEOUT
+        deadline = time.monotonic() + consts.AWSIAM_PAGINATION_TIMEOUT
 
         # 1. Pagination method for getting list of response items
         while True:
-            if pages_fetched >= AWSIAM_MAX_PAGINATION_PAGES:
+            if pages_fetched >= consts.AWSIAM_MAX_PAGINATION_PAGES:
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    AWSIAM_PAGINATION_LIMIT_MSG.format(
-                        limit=f"{AWSIAM_MAX_PAGINATION_PAGES} pages"
+                    consts.AWSIAM_PAGINATION_LIMIT_MSG.format(
+                        limit=f"{consts.AWSIAM_MAX_PAGINATION_PAGES} pages"
                     ),
                 )
                 return None
 
             # Remove 'Version' key because for next pagination call, it gets added again in _make_rest_call
-            params.pop(AWSIAM_JSON_VERSION, None)
+            params.pop(consts.AWSIAM_JSON_VERSION, None)
 
             # make rest call
-            remaining_response_bytes = AWSIAM_MAX_PAGINATION_RESPONSE_BYTES - response_bytes
+            remaining_response_bytes = consts.AWSIAM_MAX_PAGINATION_RESPONSE_BYTES - response_bytes
             if remaining_response_bytes <= 0:
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    AWSIAM_RESPONSE_LIMIT_MSG.format(limit=AWSIAM_MAX_PAGINATION_RESPONSE_BYTES),
+                    consts.AWSIAM_RESPONSE_LIMIT_MSG.format(
+                        limit=consts.AWSIAM_MAX_PAGINATION_RESPONSE_BYTES
+                    ),
                 )
                 return None
             ret_val, response = self._make_rest_call(
                 action_result=action_result,
                 params=params,
-                timeout=AWSIAM_TIMEOUT,
+                timeout=consts.AWSIAM_TIMEOUT,
                 deadline=deadline,
                 max_response_bytes=remaining_response_bytes,
             )
@@ -1787,7 +1848,9 @@ class AwsIamConnector(BaseConnector):
             json_resp_part_1 = (self._response_metadata_dict[key])[1]
             json_resp_part_2 = (self._response_metadata_dict[key])[2]
 
-            pagination_key = response[json_resp_part_0][json_resp_part_1][AWSIAM_JSON_IS_TRUNCATED]
+            pagination_key = response[json_resp_part_0][json_resp_part_1][
+                consts.AWSIAM_JSON_IS_TRUNCATED
+            ]
             if pagination_key == "true":
                 is_pagination_required = True
             else:
@@ -1795,12 +1858,12 @@ class AwsIamConnector(BaseConnector):
 
             if response[json_resp_part_0][json_resp_part_1][json_resp_part_2]:
                 items = response[json_resp_part_0][json_resp_part_1][json_resp_part_2][
-                    AWSIAM_JSON_MEMBER
+                    consts.AWSIAM_JSON_MEMBER
                 ]
             else:
                 items = []
-            request_id = response[json_resp_part_0][AWSIAM_JSON_RESPONSE_METADATA][
-                AWSIAM_JSON_REQUEST_ID
+            request_id = response[json_resp_part_0][consts.AWSIAM_JSON_RESPONSE_METADATA][
+                consts.AWSIAM_JSON_REQUEST_ID
             ]
 
             if items:
@@ -1811,18 +1874,20 @@ class AwsIamConnector(BaseConnector):
                 else:
                     page_item_count = 0
 
-                if page_item_count > AWSIAM_MAX_ITEMS_PER_PAGE:
+                if page_item_count > consts.AWSIAM_MAX_ITEMS_PER_PAGE:
                     action_result.set_status(
                         phantom.APP_ERROR,
-                        AWSIAM_PAGINATION_LIMIT_MSG.format(
-                            limit=f"{AWSIAM_MAX_ITEMS_PER_PAGE} items per page"
+                        consts.AWSIAM_PAGINATION_LIMIT_MSG.format(
+                            limit=f"{consts.AWSIAM_MAX_ITEMS_PER_PAGE} items per page"
                         ),
                     )
                     return None
-                if len(list_items) + page_item_count > AWSIAM_MAX_LIST_ITEMS:
+                if len(list_items) + page_item_count > consts.AWSIAM_MAX_LIST_ITEMS:
                     action_result.set_status(
                         phantom.APP_ERROR,
-                        AWSIAM_PAGINATION_LIMIT_MSG.format(limit=f"{AWSIAM_MAX_LIST_ITEMS} items"),
+                        consts.AWSIAM_PAGINATION_LIMIT_MSG.format(
+                            limit=f"{consts.AWSIAM_MAX_LIST_ITEMS} items"
+                        ),
                     )
                     return None
 
@@ -1832,20 +1897,22 @@ class AwsIamConnector(BaseConnector):
                     list_items.extend(items)
 
             if is_pagination_required:
-                next_marker = response[json_resp_part_0][json_resp_part_1].get(AWSIAM_JSON_MARKER)
-                if not next_marker or next_marker == params.get(AWSIAM_JSON_MARKER):
+                next_marker = response[json_resp_part_0][json_resp_part_1].get(
+                    consts.AWSIAM_JSON_MARKER
+                )
+                if not next_marker or next_marker == params.get(consts.AWSIAM_JSON_MARKER):
                     action_result.set_status(
-                        phantom.APP_ERROR, AWSIAM_INVALID_PAGINATION_MARKER_MSG
+                        phantom.APP_ERROR, consts.AWSIAM_INVALID_PAGINATION_MARKER_MSG
                     )
                     return None
-                params[AWSIAM_JSON_MARKER] = next_marker
+                params[consts.AWSIAM_JSON_MARKER] = next_marker
             else:
                 break
 
         # Return a dictionary consisting of list of items retrieved and request ID of last request made
         response_dict = dict()
-        response_dict[AWSIAM_JSON_LIST_RESPONSE] = list_items
-        response_dict[AWSIAM_JSON_REQUEST_ID] = request_id
+        response_dict[consts.AWSIAM_JSON_LIST_RESPONSE] = list_items
+        response_dict[consts.AWSIAM_JSON_REQUEST_ID] = request_id
 
         return response_dict
 
@@ -1891,50 +1958,50 @@ class AwsIamConnector(BaseConnector):
     def _get_response_metadata_dict():
         response_dict = dict()
 
-        response_dict[AWSIAM_JSON_GROUPS] = [
-            AWSIAM_JSON_LIST_GROUPS_FOR_USER_RESPONSE,
-            AWSIAM_JSON_LIST_GROUPS_FOR_USER_RESULT,
-            AWSIAM_JSON_GROUPS,
+        response_dict[consts.AWSIAM_JSON_GROUPS] = [
+            consts.AWSIAM_JSON_LIST_GROUPS_FOR_USER_RESPONSE,
+            consts.AWSIAM_JSON_LIST_GROUPS_FOR_USER_RESULT,
+            consts.AWSIAM_JSON_GROUPS,
         ]
-        response_dict[AWSIAM_JSON_POLICIES] = [
-            AWSIAM_JSON_LIST_POLICIES_FOR_USER_RESPONSE,
-            AWSIAM_JSON_LIST_POLICIES_FOR_USER_RESULT,
-            AWSIAM_JSON_POLICIES,
+        response_dict[consts.AWSIAM_JSON_POLICIES] = [
+            consts.AWSIAM_JSON_LIST_POLICIES_FOR_USER_RESPONSE,
+            consts.AWSIAM_JSON_LIST_POLICIES_FOR_USER_RESULT,
+            consts.AWSIAM_JSON_POLICIES,
         ]
-        response_dict[AWSIAM_JSON_ROLES] = [
-            AWSIAM_JSON_LIST_ROLES_RESPONSE,
-            AWSIAM_JSON_LIST_ROLES_RESULT,
-            AWSIAM_JSON_ROLES,
+        response_dict[consts.AWSIAM_JSON_ROLES] = [
+            consts.AWSIAM_JSON_LIST_ROLES_RESPONSE,
+            consts.AWSIAM_JSON_LIST_ROLES_RESULT,
+            consts.AWSIAM_JSON_ROLES,
         ]
-        response_dict[AWSIAM_JSON_USERS] = [
-            AWSIAM_JSON_LIST_USERS_RESPONSE,
-            AWSIAM_JSON_LIST_USERS_RESULT,
-            AWSIAM_JSON_USERS,
+        response_dict[consts.AWSIAM_JSON_USERS] = [
+            consts.AWSIAM_JSON_LIST_USERS_RESPONSE,
+            consts.AWSIAM_JSON_LIST_USERS_RESULT,
+            consts.AWSIAM_JSON_USERS,
         ]
-        response_dict[AWSIAM_JSON_GROUP_USERS] = [
-            AWSIAM_JSON_GET_GROUP_RESPONSE,
-            AWSIAM_JSON_GET_GROUP_RESULT,
-            AWSIAM_JSON_USERS,
+        response_dict[consts.AWSIAM_JSON_GROUP_USERS] = [
+            consts.AWSIAM_JSON_GET_GROUP_RESPONSE,
+            consts.AWSIAM_JSON_GET_GROUP_RESULT,
+            consts.AWSIAM_JSON_USERS,
         ]
-        response_dict[AWSIAM_JSON_ACCESS_KEYS] = [
-            AWSIAM_JSON_LIST_ACCESS_KEYS_RESPONSE,
-            AWSIAM_JSON_LIST_ACCESS_KEYS_RESULT,
-            AWSIAM_JSON_ACCESS_KEYS,
+        response_dict[consts.AWSIAM_JSON_ACCESS_KEYS] = [
+            consts.AWSIAM_JSON_LIST_ACCESS_KEYS_RESPONSE,
+            consts.AWSIAM_JSON_LIST_ACCESS_KEYS_RESULT,
+            consts.AWSIAM_JSON_ACCESS_KEYS,
         ]
-        response_dict[AWSIAM_JSON_INSTANCE_PROFILES] = [
-            AWSIAM_JSON_LIST_INSTANCE_PROFILES_RESPONSE,
-            AWSIAM_JSON_LIST_INSTANCE_PROFILES_RESULT,
-            AWSIAM_JSON_INSTANCE_PROFILES,
+        response_dict[consts.AWSIAM_JSON_INSTANCE_PROFILES] = [
+            consts.AWSIAM_JSON_LIST_INSTANCE_PROFILES_RESPONSE,
+            consts.AWSIAM_JSON_LIST_INSTANCE_PROFILES_RESULT,
+            consts.AWSIAM_JSON_INSTANCE_PROFILES,
         ]
-        response_dict[AWSIAM_JSON_ROLE_POLICIES] = [
-            AWSIAM_JSON_LIST_ROLE_POLICIES_RESPONSE,
-            AWSIAM_JSON_LIST_ROLE_POLICIES_RESULT,
-            AWSIAM_JSON_POLICIES,
+        response_dict[consts.AWSIAM_JSON_ROLE_POLICIES] = [
+            consts.AWSIAM_JSON_LIST_ROLE_POLICIES_RESPONSE,
+            consts.AWSIAM_JSON_LIST_ROLE_POLICIES_RESULT,
+            consts.AWSIAM_JSON_POLICIES,
         ]
-        response_dict[AWSIAM_JSON_PATHS_GROUPS] = [
-            AWSIAM_JSON_LIST_GROUPS_RESPONSE,
-            AWSIAM_JSON_LIST_GROUPS_RESULT,
-            AWSIAM_JSON_GROUPS,
+        response_dict[consts.AWSIAM_JSON_PATHS_GROUPS] = [
+            consts.AWSIAM_JSON_LIST_GROUPS_RESPONSE,
+            consts.AWSIAM_JSON_LIST_GROUPS_RESULT,
+            consts.AWSIAM_JSON_GROUPS,
         ]
 
         return response_dict
@@ -1961,18 +2028,20 @@ class AwsIamConnector(BaseConnector):
         if config.get("use_role"):
             credentials = self._handle_get_ec2_role()
             if not credentials:
-                return self.set_status(phantom.APP_ERROR, AWSIAM_ERROR_EC2_ROLE_CREDENTIALS_FAILED)
+                return self.set_status(
+                    phantom.APP_ERROR, consts.AWSIAM_ERROR_EC2_ROLE_CREDENTIALS_FAILED
+                )
             self._access_key = credentials.access_key
             self._secret_key = credentials.secret_key
             self._session_token = credentials.token
         else:
-            self._access_key = config.get(AWSIAM_ACCESS_KEY)
-            self._secret_key = config.get(AWSIAM_SECRET_KEY)
+            self._access_key = config.get(consts.AWSIAM_ACCESS_KEY)
+            self._secret_key = config.get(consts.AWSIAM_SECRET_KEY)
 
         self._response_metadata_dict = self._get_response_metadata_dict()
 
         if not (self._access_key and self._secret_key):
-            return self.set_status(phantom.APP_ERROR, AWSIAM_ERROR_BAD_ASSET_CONFIG)
+            return self.set_status(phantom.APP_ERROR, consts.AWSIAM_ERROR_BAD_ASSET_CONFIG)
 
         return phantom.APP_SUCCESS
 
