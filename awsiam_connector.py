@@ -1,4 +1,4 @@
-# File: awsiam_connector.py
+# This source file is awsiam_connector.py.
 #
 # Copyright (c) 2018-2026 Splunk Inc.
 #
