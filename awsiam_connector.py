@@ -126,14 +126,14 @@ class AwsIamConnector(BaseConnector):
                 elif len(e.args) == 1:
                     error_code = consts.AWSIAM_UNKNOWN_ERROR_CODE
                     error_msg = e.args[0]
-        except:
+        except BaseException:
             pass
 
         try:
             error_msg = error_msg
         except TypeError:
             error_msg = consts.AWSIAM_TYPE_ERROR_MSG
-        except:
+        except BaseException:
             error_msg = consts.AWSIAM_UNKNOWN_ERROR_MSG
 
         return f"Error Code: {error_code}. Error Message: {error_msg}"
@@ -222,7 +222,7 @@ class AwsIamConnector(BaseConnector):
             split_lines = error_text.split("\n")
             split_lines = [x.strip() for x in split_lines if x.strip()]
             error_text = "\n".join(split_lines)
-        except:
+        except BaseException:
             error_text = "Cannot parse error details"
 
         message = f"Status Code: {status_code}. Data from server:\n{error_text}\n"
@@ -1242,7 +1242,7 @@ class AwsIamConnector(BaseConnector):
         try:
             role_policy_doc_dict = json.loads(role_policy_doc)
             role_policy_doc = json.dumps(role_policy_doc_dict, separators=(",", ":"))
-        except:
+        except BaseException:
             self.debug_print(consts.AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG)
             return action_result.set_status(
                 phantom.APP_ERROR, consts.AWSIAM_POLICY_DOC_TRIMMING_ERROR_MSG
